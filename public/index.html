@@ -273,7 +273,7 @@
         </div>
     </header>
 
-    <main class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+    <main class="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-10">
 
         <!-- ============================ VISTA AUTH ============================ -->
         <section id="auth-view" class="hidden">
@@ -771,14 +771,15 @@
                             <span class="relative inline-flex h-2 w-2 rounded-full bg-indigo-500"></span>
                         </span>
                         <span id="counter" class="font-semibold text-slate-600 dark:text-slate-300">0 pendientes</span>
+                        <span id="sync-status" class="hidden text-xs font-semibold text-amber-600 dark:text-amber-300"></span>
                     </div>
                 </div>
             </header>
 
             <!-- Estadísticas -->
-            <div class="mb-5 grid grid-cols-3 gap-2.5 sm:mb-6 sm:gap-4">
+            <div class="mb-4 grid grid-cols-3 gap-2 sm:mb-6 sm:gap-4">
                 <article
-                    class="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-200 hover:shadow-md hover:shadow-amber-500/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-amber-400/20 sm:p-4">
+                    class="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-200 hover:shadow-md hover:shadow-amber-500/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-amber-400/20 sm:p-4">
                     <div class="flex items-center justify-between gap-2">
                         <span
                             class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 sm:text-[11px]">
@@ -801,7 +802,7 @@
                 </article>
 
                 <article
-                    class="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md hover:shadow-emerald-500/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-emerald-400/20 sm:p-4">
+                    class="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md hover:shadow-emerald-500/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-emerald-400/20 sm:p-4">
                     <div class="flex items-center justify-between gap-2">
                         <span
                             class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 sm:text-[11px]">
@@ -823,7 +824,7 @@
                 </article>
 
                 <article
-                    class="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md hover:shadow-indigo-500/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-indigo-400/20 sm:p-4">
+                    class="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md hover:shadow-indigo-500/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-indigo-400/20 sm:p-4">
                     <div class="flex items-center justify-between gap-2">
                         <span
                             class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 sm:text-[11px]">
@@ -856,7 +857,7 @@
                 <div class="min-w-0 space-y-5">
                     <!-- Añadir tarea -->
                     <section
-                        class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-5">
+                        class="rounded-3xl border border-slate-200/80 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-5">
                         <form id="task-form" autocomplete="off">
                             <div
                                 class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/50 transition-all duration-200 focus-within:border-indigo-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:border-indigo-400 dark:focus-within:bg-white/[0.06]">
@@ -882,20 +883,37 @@
                                         class="block min-h-[2.75rem] max-h-52 w-full resize-none border-0 bg-transparent py-1 text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-0 dark:text-slate-200 dark:placeholder:text-slate-500"></textarea>
                                 </div>
 
+                                <!-- Checklist (opcional) -->
+                                <div id="composer-checklist" class="hidden border-t border-slate-200/70 px-4 py-3 dark:border-white/10">
+                                    <div class="mb-2 flex items-center justify-between gap-2">
+                                        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Checklist</p>
+                                        <p id="composer-checklist-count" class="text-[11px] text-slate-400 dark:text-slate-500">0 elementos</p>
+                                    </div>
+                                    <div id="composer-subtasks" class="space-y-1.5"></div>
+                                    <div class="mt-2 flex items-center gap-2">
+                                        <label for="composer-subtask-input" class="sr-only">Nuevo elemento de checklist</label>
+                                        <input id="composer-subtask-input" type="text" maxlength="255" placeholder="Añadir elemento y Enter..."
+                                            class="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:placeholder:text-slate-500">
+                                        <button id="composer-subtask-add" type="button"
+                                            class="inline-flex min-h-9 items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]">Agregar</button>
+                                    </div>
+                                </div>
+
                                 <!-- Acciones -->
                                 <div
                                     class="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/70 px-3 py-2.5 dark:border-white/10">
-                                    <p id="task-hint"
-                                        class="hidden px-1 text-[11px] leading-relaxed text-slate-400 dark:text-slate-500 sm:block">
-                                        <kbd
-                                            class="font-sans font-semibold text-slate-500 dark:text-slate-400">N</kbd>
-                                        para escribir ·
-                                        <kbd
-                                            class="font-sans font-semibold text-slate-500 dark:text-slate-400">Ctrl</kbd>
-                                        + <kbd
-                                            class="font-sans font-semibold text-slate-500 dark:text-slate-400">↵</kbd>
-                                        para guardar
-                                    </p>
+                                    <div class="flex items-center gap-2">
+                                        <button id="task-checklist-toggle" type="button" aria-pressed="false"
+                                            class="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-200">
+                                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M9 11l2 2 4-4"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>
+                                            </svg>
+                                            <span>Checklist</span>
+                                        </button>
+                                        <p id="task-hint" class="hidden px-1 text-[11px] leading-relaxed text-slate-400 dark:text-slate-500 sm:block">
+                                            <kbd class="font-sans font-semibold text-slate-500 dark:text-slate-400">Ctrl</kbd> + <kbd class="font-sans font-semibold text-slate-500 dark:text-slate-400">↵</kbd> guardar
+                                        </p>
+                                    </div>
 
                                     <div class="flex w-full items-center justify-end gap-2 sm:w-auto sm:gap-3">
                                         <span id="task-length"
@@ -936,7 +954,7 @@
                     <section id="task-panel"
                         class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
 
-                        <div class="border-b border-slate-100 p-4 dark:border-white/10 sm:p-5">
+                        <div class="border-b border-slate-100 p-3 dark:border-white/10 sm:p-5">
                             <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
 
                                 <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -1000,7 +1018,7 @@
                             </div>
                         </div>
 
-                        <div id="task-panel-body" class="p-3 sm:p-5">
+                        <div id="task-panel-body" class="p-2.5 sm:p-5">
 
                             <!-- Cargando -->
                             <div id="loading" class="hidden flex flex-col gap-2.5" role="status"
@@ -1070,7 +1088,7 @@
                             </div>
 
                             <!-- Tareas -->
-                            <ul id="task-list" class="space-y-2.5" role="list"></ul>
+                            <ul id="task-list" class="space-y-2 sm:space-y-2.5" role="list"></ul>
 
                             <div id="load-more-wrap" class="mt-4 hidden flex-col items-stretch gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between">
                                 <p id="load-more-text" class="text-xs font-medium text-slate-500 dark:text-slate-400"></p>

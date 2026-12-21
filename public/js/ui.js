@@ -114,6 +114,12 @@ const els = {
   taskSubmitIcon: $('task-submit-icon'),
   taskCancelEdit: $('task-cancel-edit'),
   taskLength: $('task-length'),
+  taskChecklistToggle: $('task-checklist-toggle'),
+  composerChecklist: $('composer-checklist'),
+  composerSubtasks: $('composer-subtasks'),
+  composerSubtaskInput: $('composer-subtask-input'),
+  composerSubtaskAdd: $('composer-subtask-add'),
+  composerChecklistCount: $('composer-checklist-count'),
   list: $('task-list'),
   loading: $('loading'),
   empty: $('empty'),
@@ -919,16 +925,49 @@ function appendHighlightedText(node, text, query) {
   node.append(frag);
 }
 
+function createSubtaskNode(taskId, subtask) {
+  const row = document.createElement('div');
+  row.dataset.subtaskId = String(subtask.id);
+  row.className = 'flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-white/[0.04]';
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.dataset.action = 'toggle-subtask';
+  btn.dataset.subtaskId = String(subtask.id);
+  btn.setAttribute('aria-label', subtask.completed ? 'Marcar subtarea pendiente' : 'Marcar subtarea completada');
+  btn.className = 'flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ' +
+    (subtask.completed
+      ? 'border-emerald-500 bg-emerald-500 text-white'
+      : 'border-slate-300 text-transparent hover:border-indigo-400 dark:border-slate-600');
+  btn.innerHTML = '<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  const label = document.createElement('span');
+  label.className = 'min-w-0 flex-1 break-words text-[13px] ' + (subtask.completed ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-700 dark:text-slate-200');
+  label.textContent = String(subtask.title);
+
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.dataset.action = 'delete-subtask';
+  del.dataset.subtaskId = String(subtask.id);
+  del.setAttribute('aria-label', 'Eliminar subtarea');
+  del.className = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-300';
+  del.innerHTML = '<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+
+  row.append(btn, label, del);
+  return row;
+}
+
 function createTaskItem(task, query) {
   const completed = Boolean(task.completed);
   const contentText = String(task.content ?? '').trim();
+  const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
 
   const li = document.createElement('li');
   li.dataset.id = String(task.id);
   li.dataset.completed = String(completed);
   li.className =
-    'group relative flex items-start gap-3 rounded-2xl border p-3.5 ' +
-    'shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors duration-150 sm:p-4 ' +
+    'group relative flex items-start gap-2.5 rounded-2xl border p-3 ' +
+    'shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors duration-150 sm:gap-3 sm:p-4 ' +
     (completed
       ? 'border-slate-200/70 bg-slate-50/70 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-white/15'
       : 'border-slate-200/80 bg-white hover:border-indigo-200 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-indigo-400/25');
@@ -941,7 +980,7 @@ function createTaskItem(task, query) {
   check.setAttribute('aria-checked', String(completed));
   check.setAttribute('aria-label', completed ? 'Marcar como pendiente' : 'Marcar como completada');
   check.className =
-    'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ' +
+    'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 sm:h-7 sm:w-7 ' +
     'transition-all duration-200 focus-visible:outline-none active:scale-90 ' +
     (completed
       ? 'border-emerald-500 bg-emerald-500 text-white shadow-sm shadow-emerald-500/30 hover:border-emerald-600 hover:bg-emerald-600'
@@ -1003,20 +1042,35 @@ function createTaskItem(task, query) {
 
   const badge = document.createElement('span');
   badge.className =
-    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ' +
-    'uppercase tracking-wide ring-1 ring-inset ' +
+    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ' +
     (completed
       ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/10 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/20'
       : 'bg-amber-50 text-amber-700 ring-amber-600/10 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/20');
   badge.textContent = completed ? 'Hecha' : 'Pendiente';
 
   meta.append(time, badge);
-  content.append(title);
 
+  content.append(title);
   if (contentText) content.append(note);
   if (expandBtn) content.append(expandBtn);
-
   content.append(meta);
+
+  if (subtasks.length > 0) {
+    const subWrap = document.createElement('div');
+    subWrap.className = 'mt-3 rounded-xl border border-slate-200/70 bg-slate-50/50 p-2 dark:border-white/10 dark:bg-white/[0.02]';
+    const subHead = document.createElement('div');
+    subHead.className = 'mb-1 flex items-center justify-between gap-2 px-1';
+    const subTitle = document.createElement('p');
+    subTitle.className = 'text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500';
+    const doneCount = subtasks.filter(s => s.completed).length;
+    subTitle.textContent = `Checklist ${doneCount}/${subtasks.length}`;
+    subHead.append(subTitle);
+    const subList = document.createElement('div');
+    subList.className = 'space-y-0.5';
+    subtasks.forEach((st) => subList.append(createSubtaskNode(task.id, st)));
+    subWrap.append(subHead, subList);
+    content.append(subWrap);
+  }
 
   /* Acciones */
   const actions = document.createElement('div');
@@ -1093,10 +1147,11 @@ function updateFilterButtons(filter, counts) {
   });
 }
 
-function updateStats(tasks) {
-  const total = tasks.length;
-  const completed = tasks.filter((task) => task.completed).length;
-  const pending = total - completed;
+function updateStats(tasksOrCounts) {
+  const isArray = Array.isArray(tasksOrCounts);
+  const total = isArray ? tasksOrCounts.length : Number(tasksOrCounts?.all ?? 0);
+  const completed = isArray ? tasksOrCounts.filter((task) => task.completed).length : Number(tasksOrCounts?.completed ?? 0);
+  const pending = isArray ? (total - completed) : Number(tasksOrCounts?.pending ?? Math.max(0, total - completed));
   const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
 
   setStatValue(els.statPending, pending);
@@ -1225,69 +1280,24 @@ function updateEmpty(visibleCount, total, filter, query) {
    TAREAS · RENDER
    ========================================================= */
 
-const PAGE_SIZE = 10;
-let renderLimit = PAGE_SIZE;
-let lastRenderKey = '';
-
-export function resetRenderLimit() {
-  renderLimit = PAGE_SIZE;
-  lastRenderKey = '';
-}
-
-export function showMoreTasks() {
-  renderLimit += PAGE_SIZE;
-}
+export function resetRenderLimit() {}
+export function showMoreTasks() {}
 
 export function renderTasks(tasks, { filter = 'all', query = '' } = {}) {
-  const validFilter = ['all', 'pending', 'completed'].includes(filter)
-    ? filter
-    : 'all';
+  const validFilter = ['all', 'pending', 'completed'].includes(filter) ? filter : 'all';
   const search = query.trim();
   const lowerSearch = search.toLocaleLowerCase('es');
-  const renderKey = `${validFilter}|${lowerSearch}`;
-  if (renderKey !== lastRenderKey) {
-    renderLimit = PAGE_SIZE;
-    lastRenderKey = renderKey;
-  }
 
   const visible = tasks.filter((task) => {
-    const matchesFilter =
-      validFilter === 'all' ||
-      (validFilter === 'pending' ? !task.completed : task.completed);
-
-    const matchesQuery =
-      !lowerSearch ||
-      String(task.title).toLocaleLowerCase('es').includes(lowerSearch) ||
-      String(task.content ?? '').toLocaleLowerCase('es').includes(lowerSearch);
-
+    const matchesFilter = validFilter === 'all' || (validFilter === 'pending' ? !task.completed : task.completed);
+    const matchesQuery = !lowerSearch || String(task.title).toLocaleLowerCase('es').includes(lowerSearch) || String(task.content ?? '').toLocaleLowerCase('es').includes(lowerSearch);
     return matchesFilter && matchesQuery;
   });
 
-  const counts = {
-    all: tasks.length,
-    pending: tasks.filter((task) => !task.completed).length,
-    completed: tasks.filter((task) => task.completed).length,
-  };
+  const counts = { all: tasks.length, pending: tasks.filter((task) => !task.completed).length, completed: tasks.filter((task) => task.completed).length };
+  els.list.replaceChildren(...visible.map((task) => createTaskItem(task, search)));
 
-  const shown = visible.slice(0, renderLimit);
-  els.list.replaceChildren(...shown.map((task) => createTaskItem(task, search)));
-
-  // Animación suave solo para lotes pequeños iniciales (evita costo en listas grandes).
-  if (!search && shown.length <= PAGE_SIZE) {
-    [...els.list.children].forEach((item, index) => {
-      animateElement(
-        item,
-        [
-          { opacity: 0, transform: 'translateY(6px)' },
-          { opacity: 1, transform: 'translateY(0)' },
-        ],
-        180,
-        { delay: Math.min(index, 8) * 18 },
-      );
-    });
-  }
-
-  updateStats(tasks);
+  updateStats(counts);
   updateFilterButtons(validFilter, counts);
   updateEmpty(visible.length, tasks.length, validFilter, search);
 
@@ -1295,18 +1305,11 @@ export function renderTasks(tasks, { filter = 'all', query = '' } = {}) {
   els.searchClear.classList.toggle('hidden', !hasSearch);
   els.searchClear.classList.toggle('flex', hasSearch);
 
-  const remaining = Math.max(0, visible.length - shown.length);
-  const showMore = remaining > 0;
-  els.loadMoreWrap.classList.toggle('hidden', !showMore);
-  els.loadMoreWrap.classList.toggle('flex', showMore);
-  if (els.loadMoreText) {
-    els.loadMoreText.textContent = showMore
-      ? `Mostrando ${shown.length} de ${visible.length} tareas`
-      : '';
-  }
+  els.loadMoreWrap.classList.add('hidden');
+  els.loadMoreWrap.classList.remove('flex');
+  if (els.loadMoreText) els.loadMoreText.textContent = '';
 
   setClearCompletedVisible(counts.completed > 0);
-
   if (counts.completed === 0) setClearCompletedConfirm(false);
 }
 
@@ -1363,10 +1366,12 @@ export function animateTaskRemoval(taskElement) {
   });
 }
 
-export const clearForm = () => {
+export const clearForm = ({ keepChecklist = false } = {}) => {
   els.form.reset();
   updateTaskLength();
   updateContentHeight();
+  if (!keepChecklist) hideComposerChecklist();
+  if (els.composerSubtaskInput) els.composerSubtaskInput.value = '';
 
   animateElement(
     els.input,
@@ -1380,6 +1385,62 @@ export const clearForm = () => {
 
   els.input.focus();
 };
+
+export function renderComposerSubtasks(items = []) {
+  if (!els.composerSubtasks) return;
+  els.composerSubtasks.innerHTML = '';
+  items.forEach((item, index) => {
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2 rounded-lg border border-slate-200/70 bg-white px-2 py-1.5 dark:border-white/10 dark:bg-white/[0.03]';
+    row.dataset.index = String(index);
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.dataset.composerAction = item.id ? 'toggle' : 'toggle-draft';
+    toggle.dataset.index = String(index);
+    if (item.id) toggle.dataset.subtaskId = String(item.id);
+    toggle.className = 'flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ' + (item.completed ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-transparent hover:border-indigo-400 dark:border-slate-600');
+    toggle.setAttribute('aria-label', item.completed ? 'Marcar pendiente' : 'Marcar completada');
+    toggle.innerHTML = '<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+    const text = document.createElement('span');
+    text.className = 'min-w-0 flex-1 break-words text-sm ' + (item.completed ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-700 dark:text-slate-200');
+    text.textContent = item.title;
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.dataset.composerAction = item.id ? 'delete' : 'delete-draft';
+    del.dataset.index = String(index);
+    if (item.id) del.dataset.subtaskId = String(item.id);
+    del.className = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-300';
+    del.setAttribute('aria-label', 'Quitar elemento');
+    del.innerHTML = '<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    row.append(toggle, text, del);
+    els.composerSubtasks.append(row);
+  });
+  if (els.composerChecklistCount) els.composerChecklistCount.textContent = `${items.length} elemento${items.length === 1 ? '' : 's'}`;
+}
+
+export function showComposerChecklist() {
+  els.composerChecklist?.classList.remove('hidden');
+  els.taskChecklistToggle?.setAttribute('aria-pressed', 'true');
+  els.taskChecklistToggle?.classList.add('bg-indigo-50','text-indigo-700','dark:bg-indigo-500/10','dark:text-indigo-300');
+  els.taskChecklistToggle?.classList.remove('text-slate-500','dark:text-slate-400');
+}
+
+export function hideComposerChecklist() {
+  els.composerChecklist?.classList.add('hidden');
+  if (els.composerSubtasks) els.composerSubtasks.innerHTML = '';
+  if (els.composerSubtaskInput) els.composerSubtaskInput.value = '';
+  if (els.composerChecklistCount) els.composerChecklistCount.textContent = '0 elementos';
+  els.taskChecklistToggle?.setAttribute('aria-pressed', 'false');
+  els.taskChecklistToggle?.classList.remove('bg-indigo-50','text-indigo-700','dark:bg-indigo-500/10','dark:text-indigo-300');
+  els.taskChecklistToggle?.classList.add('text-slate-500','dark:text-slate-400');
+}
+
+export function isComposerChecklistOpen() {
+  return Boolean(els.composerChecklist && !els.composerChecklist.classList.contains('hidden'));
+}
 
 export function updateTaskLength() {
   if (!els.taskLength) return;

@@ -21,8 +21,33 @@ final class Task
             'SELECT id, title, content, completed, created_at FROM tasks WHERE user_id = :uid ORDER BY id DESC'
         );
         $stmt->execute([':uid' => $userId]);
+        $tasks = array_map([$this, 'cast'], $stmt->fetchAll());
+        if ($tasks === []) return $tasks;
 
-        return array_map([$this, 'cast'], $stmt->fetchAll());
+        $ids = array_column($tasks, 'id');
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $q = $this->db->prepare(
+            "SELECT s.id, s.task_id, s.title, s.completed, s.position
+             FROM subtasks s JOIN tasks t ON t.id = s.task_id
+             WHERE t.user_id = ? AND s.task_id IN ($placeholders)
+             ORDER BY s.completed ASC, s.position ASC, s.id ASC"
+        );
+        $q->execute(array_merge([$userId], $ids));
+        $byTask = [];
+        foreach ($q->fetchAll() as $row) {
+            $tid = (int) $row['task_id'];
+            $byTask[$tid][] = [
+                'id' => (int) $row['id'],
+                'task_id' => $tid,
+                'title' => (string) $row['title'],
+                'completed' => (bool) $row['completed'],
+                'position' => (int) $row['position'],
+            ];
+        }
+        foreach ($tasks as &$task) {
+            $task['subtasks'] = $byTask[$task['id']] ?? [];
+        }
+        return $tasks;
     }
 
     public function find(int $id, int $userId): ?array
@@ -32,8 +57,20 @@ final class Task
         );
         $stmt->execute([':id' => $id, ':uid' => $userId]);
         $row = $stmt->fetch();
-
-        return $row ? $this->cast($row) : null;
+        if (!$row) return null;
+        $task = $this->cast($row);
+        $q = $this->db->prepare(
+            'SELECT id, task_id, title, completed, position FROM subtasks WHERE task_id = :tid ORDER BY completed ASC, position ASC, id ASC'
+        );
+        $q->execute([':tid' => $id]);
+        $task['subtasks'] = array_map(static fn($r) => [
+            'id' => (int) $r['id'],
+            'task_id' => (int) $r['task_id'],
+            'title' => (string) $r['title'],
+            'completed' => (bool) $r['completed'],
+            'position' => (int) $r['position'],
+        ], $q->fetchAll());
+        return $task;
     }
 
     public function create(int $userId, string $title, string $content = ''): array

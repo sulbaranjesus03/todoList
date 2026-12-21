@@ -2,6 +2,7 @@ import {
   getSession, login, register, logout,
   getTasks, createTask, updateTask, toggleTask, deleteTask,
   updateProfile, updatePassword, forgotPassword, resetPassword,
+  createSubtask, toggleSubtask, deleteSubtask,
 } from './api.js';
 import {
   getElements, renderTasks, clearForm, setLoading, showError,
@@ -15,6 +16,7 @@ import {
   setProfileBusy, setPasswordBusy, showProfileFeedback, showPasswordFeedback, syncProfileUser,
   toggleForgotForm, showResetForm, hideRecoveryForms, setForgotBusy, showForgotFeedback,
   setResetBusy, showResetFeedback, getResetTokenFromUrl, clearResetTokenFromUrl,
+  renderComposerSubtasks, showComposerChecklist, hideComposerChecklist, isComposerChecklistOpen,
 } from './ui.js';
 
 const {
@@ -23,6 +25,7 @@ const {
   taskCancelEdit, loadMore, profileOpen, profileBack, backupDownload, backupImport, backupFile,
   profileForm, passwordForm, profileNameInput, profileEmailInput, passwordCurrent, passwordNew, passwordConfirm,
   forgotToggle, forgotForm, forgotEmail, forgotCancel, resetForm, resetToken, resetPassword: resetPasswordInput, resetPasswordConfirm,
+  taskChecklistToggle, composerChecklist, composerSubtasks, composerSubtaskInput, composerSubtaskAdd,
 } = getElements();
 
 /* ---------- Estado ---------- */
@@ -32,11 +35,27 @@ let authMode = 'login';
 let filter = 'pending';
 let query = '';
 let editingId = null;
+let draftSubtasks = [];
+let editingSubtasks = [];
 
 const busyIds = new Set();
 let searchTimer = null;
 let clearConfirm = false;
 let clearConfirmTimer = null;
+
+const OFFLINE_QUEUE_KEY = 'taskflow_offline_queue_v1';
+const TASKS_CACHE_KEY = 'taskflow_tasks_cache_v1';
+const readQueue = () => { try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]'); } catch { return []; } };
+const writeQueue = (q) => localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q));
+const enqueue = (op) => { const q = readQueue(); q.push({ id: crypto.randomUUID?.() || String(Date.now()+Math.random()), ts: Date.now(), ...op }); writeQueue(q); updateSyncStatus(); };
+const clearQueue = () => { writeQueue([]); updateSyncStatus(); };
+function updateSyncStatus() {
+  const n = readQueue().length;
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  el.classList.toggle('hidden', n === 0 && navigator.onLine);
+  el.textContent = !navigator.onLine ? 'Sin conexión · cambios en cola' : (n ? `Pendientes por sincronizar: ${n}` : '');
+}
 
 const currentView = () => ({ filter, query });
 const refresh = () => renderTasks(tasks, currentView());
@@ -63,6 +82,9 @@ function resetToAuth() {
   filter = 'pending';
   query = '';
   editingId = null;
+  draftSubtasks = [];
+  editingSubtasks = [];
+
   busyIds.clear();
   clearTimeout(searchTimer);
 
@@ -73,6 +95,7 @@ function resetToAuth() {
 
   authMode = 'login';
   setAuthMode(authMode);
+  hideRecoveryForms();
   setAuthBusy(false);
   setLogoutBusy(false);
   showAuth();
@@ -82,8 +105,18 @@ function clearSearch({ focus = true } = {}) {
   clearTimeout(searchTimer);
   search.value = '';
   query = '';
-  refresh();
+  loadTasks();
   if (focus) search.focus();
+}
+
+function syncComposer() {
+  const items = editingId ? editingSubtasks : draftSubtasks;
+  if (items.length > 0 || isComposerChecklistOpen()) {
+    showComposerChecklist();
+    renderComposerSubtasks(items);
+  } else {
+    hideComposerChecklist();
+  }
 }
 
 function startEditing(id) {
@@ -91,38 +124,81 @@ function startEditing(id) {
   if (!task) return;
 
   editingId = id;
+  editingSubtasks = Array.isArray(task.subtasks) ? task.subtasks.map((s) => ({ ...s })) : [];
+  draftSubtasks = [];
   input.value = task.title;
   taskContent.value = task.content ?? '';
 
   setEditMode(true);
   updateTaskLength();
   updateContentHeight();
+  syncComposer();
   input.focus();
 }
 
 function cancelEditing() {
   editingId = null;
+  editingSubtasks = [];
+  draftSubtasks = [];
   setEditMode(false);
   clearForm();
 }
 
 /* ---------- Carga inicial y sesión ---------- */
 
+function cacheTasksState() {
+  try { localStorage.setItem(TASKS_CACHE_KEY, JSON.stringify({ tasks, ts: Date.now() })); } catch {}
+}
+function loadTasksCache() {
+  try { return JSON.parse(localStorage.getItem(TASKS_CACHE_KEY) || 'null'); } catch { return null; }
+}
+
 async function loadTasks() {
   setLoading(true);
-
   try {
-    tasks = await getTasks();
+    const data = await getTasks();
+    tasks = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
     setLoading(false);
     refresh();
+    cacheTasksState();
   } catch (error) {
     setLoading(false);
-
     if (handleSessionError(error)) return;
+    const cache = loadTasksCache();
+    if (cache?.tasks) {
+      tasks = cache.tasks;
+      refresh();
+      showToast('Mostrando datos guardados (sin conexión).', 'info');
+    } else {
+      showError(error.message || 'No se pudieron cargar las tareas.');
+      refresh();
+    }
+  } finally { updateSyncStatus(); }
+}
 
-    showError(error.message || 'No se pudieron cargar las tareas.');
-    refresh();
+async function syncOfflineQueue() {
+  const q = readQueue();
+  if (!q.length || !navigator.onLine) { updateSyncStatus(); return; }
+  const rest = [];
+  for (const op of q) {
+    try {
+      if (op.type === 'create') { const t = await createTask(op.title, op.content || ''); for (const st of (op.draftSubtasks||[])) { try { await createSubtask(t.id, st); } catch {} } }
+      else if (op.type === 'update') await updateTask(op.localId, { title: op.title, content: op.content || '' });
+      else if (op.type === 'toggle') await toggleTask(op.localId);
+      else if (op.type === 'delete') await deleteTask(op.localId);
+      else if (op.type === 'sub-create') await createSubtask(op.taskId, op.title);
+      else if (op.type === 'sub-toggle') await toggleSubtask(op.taskId, op.subId);
+      else if (op.type === 'sub-delete') await deleteSubtask(op.taskId, op.subId);
+    } catch (e) {
+      if (e?.status === 401) { writeQueue([op, ...rest]); updateSyncStatus(); return; }
+      if (e?.status === 404) continue; // ya no existe en servidor
+      rest.push(op); // reintentar luego (red/offline)
+    }
   }
+  writeQueue(rest);
+  updateSyncStatus();
+  if (rest.length === 0 && q.length) showToast('Cambios sincronizados.', 'success');
+  await loadTasks();
 }
 
 async function enterApp(user) {
@@ -386,6 +462,94 @@ themeToggle.addEventListener('click', toggleTheme);
 input.addEventListener('input', updateTaskLength);
 taskContent.addEventListener('input', updateContentHeight);
 
+function currentComposerItems() {
+  return editingId ? editingSubtasks : draftSubtasks;
+}
+function setComposerItems(items) {
+  if (editingId) editingSubtasks = items; else draftSubtasks = items;
+}
+function addComposerSubtask() {
+  const title = String(composerSubtaskInput?.value || '').trim();
+  if (!title) return;
+  const items = currentComposerItems();
+  if (editingId) {
+    // crear en servidor al vuelo para la tarea en edición
+    (async () => {
+      try {
+        const created = await createSubtask(editingId, title);
+        editingSubtasks.push(created);
+        const task = tasks.find(t => t.id === editingId);
+        if (task) task.subtasks = editingSubtasks.map(s => ({...s}));
+        composerSubtaskInput.value = '';
+        syncComposer(); refresh();
+      } catch (e) { if (!handleSessionError(e)) showToast(e.message || 'No se pudo añadir la subtarea.', 'error'); }
+    })();
+    return;
+  }
+  items.push({ title, completed: false });
+  setComposerItems(items);
+  composerSubtaskInput.value = '';
+  showComposerChecklist();
+  renderComposerSubtasks(items);
+}
+
+taskChecklistToggle?.addEventListener('click', () => {
+  if (isComposerChecklistOpen()) {
+    if (currentComposerItems().length === 0) hideComposerChecklist();
+    else { els.composerChecklist.classList.add('hidden'); els.taskChecklistToggle?.setAttribute('aria-pressed','false'); }
+  } else {
+    showComposerChecklist();
+    renderComposerSubtasks(currentComposerItems());
+    composerSubtaskInput?.focus();
+  }
+});
+
+composerSubtaskAdd?.addEventListener('click', addComposerSubtask);
+composerSubtaskInput?.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    addComposerSubtask();
+  }
+});
+
+composerSubtasks?.addEventListener('click', async (event) => {
+  const btn = event.target.closest('[data-composer-action]');
+  if (!btn) return;
+  const action = btn.dataset.composerAction;
+  const index = Number(btn.dataset.index);
+  const items = currentComposerItems();
+  if (!Number.isFinite(index) || !items[index]) return;
+
+  if (action === 'toggle-draft') {
+    items[index].completed = !items[index].completed;
+    setComposerItems(items); renderComposerSubtasks(items); return;
+  }
+  if (action === 'delete-draft') {
+    items.splice(index, 1); setComposerItems(items); renderComposerSubtasks(items); return;
+  }
+
+  if (action === 'toggle' && editingId) {
+    const sub = items[index];
+    try {
+      const updated = await toggleSubtask(editingId, sub.id);
+      items[index] = updated; editingSubtasks = items;
+      const task = tasks.find(t => t.id === editingId);
+      if (task) task.subtasks = items.map(s => ({...s}));
+      renderComposerSubtasks(items); refresh();
+    } catch (e) { if (!handleSessionError(e)) showToast(e.message || 'No se pudo actualizar.', 'error'); }
+  }
+  if (action === 'delete' && editingId) {
+    const sub = items[index];
+    try {
+      await deleteSubtask(editingId, sub.id);
+      items.splice(index, 1); editingSubtasks = items;
+      const task = tasks.find(t => t.id === editingId);
+      if (task) task.subtasks = items.map(s => ({...s}));
+      renderComposerSubtasks(items); refresh();
+    } catch (e) { if (!handleSessionError(e)) showToast(e.message || 'No se pudo eliminar.', 'error'); }
+  }
+});
+
 taskCancelEdit.addEventListener('click', () => {
   if (editingId !== null) cancelEditing();
 });
@@ -415,61 +579,53 @@ form.addEventListener('submit', async (event) => {
   if (editingId !== null) {
     const id = editingId;
     const previous = tasks.find((task) => task.id === id);
-
-    if (!previous) {
-      cancelEditing();
-      setTaskBusy(false);
-      return;
-    }
-
-    tasks = tasks.map((task) =>
-      task.id === id ? { ...task, title, content } : task,
-    );
+    if (!previous) { cancelEditing(); setTaskBusy(false); return; }
+    tasks = tasks.map((task) => task.id === id ? { ...task, title, content } : task);
     refresh();
-
     try {
+      if (!navigator.onLine) throw Object.assign(new Error('offline'), { offline: true });
       const updated = await updateTask(id, { title, content });
-
-      tasks = tasks.map((task) => (task.id === id ? updated : task));
-      editingId = null;
-      setEditMode(false);
-      refresh();
-      clearForm();
+      tasks = tasks.map((task) => (task.id === id ? { ...updated, subtasks: task.subtasks || previous.subtasks || [] } : task));
+      editingId = null; editingSubtasks = []; setEditMode(false); clearForm();
+      await loadTasks();
       showToast('Tarea actualizada.', 'success');
     } catch (error) {
-      tasks = tasks.map((task) => (task.id === id ? previous : task));
-      refresh();
-
-      if (handleSessionError(error)) return;
-
-      showError(error.message || 'No se pudo actualizar la tarea.');
-      input.focus();
-    } finally {
-      setTaskBusy(false);
-    }
+      if (error?.offline || !navigator.onLine) {
+        if (!previous._offline) enqueue({ type: 'update', localId: id, title, content });
+        cacheTasksState(); updateSyncStatus();
+        editingId = null; editingSubtasks = []; setEditMode(false); clearForm(); refresh();
+        showToast('Edición guardada sin conexión.', 'info');
+      } else {
+        tasks = tasks.map((task) => (task.id === id ? previous : task)); refresh();
+        if (handleSessionError(error)) return;
+        showError(error.message || 'No se pudo actualizar la tarea.'); input.focus();
+      }
+    } finally { setTaskBusy(false); }
     return;
   }
 
   try {
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { offline: true });
     const task = await createTask(title, content);
-
-    tasks = [task, ...tasks];
-
-    // Al añadir, mostramos siempre el resultado recién creado.
-    filter = 'pending';
-    query = '';
-    search.value = '';
-    clearTimeout(searchTimer);
-
-    refresh();
-    clearForm();
-    showToast('Tarea añadida a tu lista.', 'success');
+    const pendingDrafts = draftSubtasks.map((s) => String(s.title || '').trim()).filter(Boolean);
+    if (pendingDrafts.length) {
+      const createdSubs = [];
+      for (const stTitle of pendingDrafts) { try { createdSubs.push(await createSubtask(task.id, stTitle)); } catch (e) { if (handleSessionError(e)) return; } }
+      task.subtasks = createdSubs;
+    } else { task.subtasks = task.subtasks || []; }
+    filter = 'pending'; query = ''; search.value = ''; clearTimeout(searchTimer); draftSubtasks = [];
+    clearForm(); await loadTasks(); showToast('Tarea añadida a tu lista.', 'success');
   } catch (error) {
-    if (handleSessionError(error)) return;
-    showError(error.message || 'No se pudo añadir la tarea.');
-  } finally {
-    setTaskBusy(false);
-  }
+    if (error?.offline || !navigator.onLine) {
+      const temp = { id: Date.now(), title, content, completed: false, created_at: new Date().toISOString(), subtasks: draftSubtasks.map((s,i)=>({id:`tmp-${Date.now()}-${i}`,task_id:0,title:s.title,completed:false,position:i+1})), _offline:true };
+      enqueue({ type: 'create', title, content, draftSubtasks: draftSubtasks.map(s=>s.title) });
+      tasks = [temp, ...tasks]; draftSubtasks = []; clearForm(); refresh(); cacheTasksState(); updateSyncStatus();
+      showToast('Tarea guardada sin conexión. Se sincronizará al volver.', 'info');
+    } else {
+      if (handleSessionError(error)) return;
+      showError(error.message || 'No se pudo añadir la tarea.');
+    }
+  } finally { setTaskBusy(false); }
 });
 
 /* ---------- Filtros y búsqueda ---------- */
@@ -587,16 +743,80 @@ async function handleDelete(id, item) {
 }
 
 
+async function handleSubtaskToggle(taskId, subtaskId) {
+  const task = tasks.find((t) => t.id === taskId);
+  const sub = task?.subtasks?.find((s) => s.id === subtaskId);
+  if (!task || !sub) return;
+  const key = `s-${subtaskId}`;
+  if (busyIds.has(key)) return;
+  busyIds.add(key);
+  const prev = sub.completed; sub.completed = !prev; refresh();
+  try {
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { offline:true });
+    const updated = await toggleSubtask(taskId, subtaskId); Object.assign(sub, updated); refresh(); cacheTasksState();
+  } catch (error) {
+    if (error?.offline || !navigator.onLine) { enqueue({ type:'sub-toggle', taskId, subId: subtaskId }); cacheTasksState(); updateSyncStatus(); showToast('Cambio guardado sin conexión.', 'info'); }
+    else { sub.completed = prev; refresh(); if (!handleSessionError(error)) showToast(error.message || 'No se pudo actualizar la subtarea.', 'error'); }
+  } finally { busyIds.delete(key); }
+}
+
+async function handleSubtaskDelete(taskId, subtaskId) {
+  const task = tasks.find((t) => t.id === taskId);
+  if (!task?.subtasks) return;
+  const index = task.subtasks.findIndex((s) => s.id === subtaskId);
+  if (index === -1) return;
+  const [removed] = task.subtasks.splice(index, 1); refresh();
+  try {
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { offline:true });
+    await deleteSubtask(taskId, subtaskId); cacheTasksState();
+  } catch (error) {
+    if (error?.offline || !navigator.onLine) { enqueue({ type:'sub-delete', taskId, subId: subtaskId }); cacheTasksState(); updateSyncStatus(); showToast('Cambio guardado sin conexión.', 'info'); }
+    else { task.subtasks.splice(index, 0, removed); refresh(); if (!handleSessionError(error)) showToast(error.message || 'No se pudo eliminar la subtarea.', 'error'); }
+  }
+}
+
+async function handleSubtaskAdd(taskId, title, formEl) {
+  const task = tasks.find((t) => t.id === taskId);
+  if (!task) return;
+  const clean = String(title || '').trim();
+  if (!clean) return;
+  const submit = formEl.querySelector('button[type="submit"]');
+  if (submit) submit.disabled = true;
+  try {
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { offline:true });
+    const created = await createSubtask(taskId, clean);
+    task.subtasks = Array.isArray(task.subtasks) ? task.subtasks : []; task.subtasks.push(created); formEl.reset(); refresh(); cacheTasksState();
+  } catch (error) {
+    if (error?.offline || !navigator.onLine) {
+      const tmp = { id:`tmp-${Date.now()}`, task_id:taskId, title:clean, completed:false, position:(task.subtasks?.length||0)+1, _offline:true };
+      task.subtasks = Array.isArray(task.subtasks) ? task.subtasks : []; task.subtasks.push(tmp); formEl.reset(); refresh();
+      enqueue({ type:'sub-create', taskId, title: clean }); cacheTasksState(); updateSyncStatus(); showToast('Subtarea guardada sin conexión.', 'info');
+    } else if (!handleSessionError(error)) showToast(error.message || 'No se pudo añadir la subtarea.', 'error');
+  } finally { if (submit) submit.disabled = false; }
+}
+
 list.addEventListener('click', (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
 
-  const item = button.closest('li');
+  const item = button.closest('li[data-id]');
   if (!item) return;
 
   const id = Number(item.dataset.id);
-  if (!Number.isFinite(id) || busyIds.has(id)) return;
+  if (!Number.isFinite(id)) return;
 
+  if (button.dataset.action === 'toggle-subtask') {
+    const sid = Number(button.dataset.subtaskId);
+    if (Number.isFinite(sid)) handleSubtaskToggle(id, sid);
+    return;
+  }
+  if (button.dataset.action === 'delete-subtask') {
+    const sid = Number(button.dataset.subtaskId);
+    if (Number.isFinite(sid)) handleSubtaskDelete(id, sid);
+    return;
+  }
+
+  if (busyIds.has(id)) return;
   if (button.dataset.action === 'toggle') {
     handleToggle(id);
   } else if (button.dataset.action === 'edit') {
@@ -604,6 +824,17 @@ list.addEventListener('click', (event) => {
   } else if (button.dataset.action === 'delete') {
     handleDelete(id, item);
   }
+});
+
+list.addEventListener('submit', (event) => {
+  const formEl = event.target.closest('form[data-action="add-subtask"]');
+  if (!formEl) return;
+  event.preventDefault();
+  const item = formEl.closest('li[data-id]');
+  const id = Number(item?.dataset.id);
+  if (!Number.isFinite(id)) return;
+  const inputEl = formEl.querySelector('input[name="subtask"]');
+  handleSubtaskAdd(id, inputEl?.value || '', formEl);
 });
 
 /* ---------- Limpiar completadas (con confirmación) ---------- */
@@ -750,6 +981,9 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+window.addEventListener('online', () => { updateSyncStatus(); syncOfflineQueue().catch(()=>{}); });
+window.addEventListener('offline', updateSyncStatus);
+
 (async function init() {
   const resetToken = getResetTokenFromUrl();
   try {
@@ -758,6 +992,7 @@ if ('serviceWorker' in navigator) {
     if (user) {
       if (resetToken) clearResetTokenFromUrl();
       await enterApp(user);
+      await syncOfflineQueue();
     } else {
       showAuth();
       if (resetToken) { setAuthMode('login'); showResetForm(resetToken); }
@@ -766,4 +1001,5 @@ if ('serviceWorker' in navigator) {
     showAuth();
     if (resetToken) { setAuthMode('login'); showResetForm(resetToken); }
   }
+  updateSyncStatus();
 })();

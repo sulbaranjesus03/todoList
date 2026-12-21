@@ -4,7 +4,7 @@
    Las llamadas a /api/ NUNCA se cachean.
    ========================================================= */
 
-const CACHE_VERSION = 'taskflow-v17';
+const CACHE_VERSION = 'taskflow-v24';
 
 const APP_SHELL = [
   '/',

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\TaskController;
+use App\Controllers\SubtaskController;
 use App\Core\Http;
 use App\Core\Session;
 
@@ -74,6 +75,7 @@ try {
 
     $auth  = new AuthController();
     $tasks = new TaskController();
+    $subtasks = new SubtaskController();
 
     if ($path === '/api/auth/me' && $method === 'GET') {
         $auth->me();
@@ -99,6 +101,12 @@ try {
         };
     } elseif (preg_match('#^/api/tasks/(\d+)/toggle$#', $path, $m) && in_array($method, ['PATCH', 'PUT'], true)) {
         $tasks->toggle((int) $m[1]);
+    } elseif (preg_match('#^/api/tasks/(\d+)/subtasks$#', $path, $m) && $method === 'POST') {
+        $subtasks->store((int) $m[1]);
+    } elseif (preg_match('#^/api/tasks/(\d+)/subtasks/(\d+)/toggle$#', $path, $m) && in_array($method, ['PATCH', 'PUT'], true)) {
+        $subtasks->toggle((int) $m[1], (int) $m[2]);
+    } elseif (preg_match('#^/api/tasks/(\d+)/subtasks/(\d+)$#', $path, $m) && $method === 'DELETE') {
+        $subtasks->destroy((int) $m[1], (int) $m[2]);
     } elseif (preg_match('#^/api/tasks/(\d+)$#', $path, $m) && in_array($method, ['PATCH', 'PUT'], true)) {
         $tasks->update((int) $m[1]);
     } elseif (preg_match('#^/api/tasks/(\d+)$#', $path, $m) && $method === 'DELETE') {

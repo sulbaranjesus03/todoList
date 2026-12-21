@@ -104,6 +104,12 @@ final class TaskController
 
     private function uid(): int
     {
-        return (int) Session::userId(); // el router garantiza sesión activa
+        $uid = Session::userId();
+        if ($uid === null) {
+            Http::json(['error' => 'No autorizado.'], 401);
+            exit;
+        }
+
+        return $uid;
     }
 }
