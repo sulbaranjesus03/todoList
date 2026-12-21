@@ -1,6 +1,7 @@
 import {
   getSession, login, register, logout,
   getTasks, createTask, updateTask, toggleTask, deleteTask,
+  updateProfile, updatePassword, forgotPassword, resetPassword,
 } from './api.js';
 import {
   getElements, renderTasks, clearForm, setLoading, showError,
@@ -9,13 +10,19 @@ import {
   showToast, setTaskBusy, updateTaskLength, setClearCompletedConfirm,
   resetTasksView, focusSearch, focusComposer, setLogoutBusy,
   animateTaskToggle, animateTaskRemoval, updateContentHeight, setEditMode,
-  initDailyPhrase,
+  initDailyPhrase, initConfirmModal, confirmTaskDeletion, showMoreTasks,
+  initUserMenu, closeUserMenu, showProfileView, showTasksView,
+  setProfileBusy, setPasswordBusy, showProfileFeedback, showPasswordFeedback, syncProfileUser,
+  toggleForgotForm, showResetForm, hideRecoveryForms, setForgotBusy, showForgotFeedback,
+  setResetBusy, showResetFeedback, getResetTokenFromUrl, clearResetTokenFromUrl,
 } from './ui.js';
 
 const {
   form, input, list, authForm, logoutBtn, tabs, passwordToggle, themeToggle,
   filterGroup, search, searchClear, clearCompleted, emptyAction, appView, taskContent,
-  taskCancelEdit,
+  taskCancelEdit, loadMore, profileOpen, profileBack, backupDownload, backupImport, backupFile,
+  profileForm, passwordForm, profileNameInput, profileEmailInput, passwordCurrent, passwordNew, passwordConfirm,
+  forgotToggle, forgotForm, forgotEmail, forgotCancel, resetForm, resetToken, resetPassword: resetPasswordInput, resetPasswordConfirm,
 } = getElements();
 
 /* ---------- Estado ---------- */
@@ -144,6 +151,58 @@ tabs.forEach((tab) => {
 
 passwordToggle.addEventListener('click', togglePasswordVisibility);
 
+forgotToggle?.addEventListener('click', () => {
+  if (authMode !== 'login') setAuthMode('login');
+  toggleForgotForm();
+});
+
+forgotCancel?.addEventListener('click', () => {
+  hideRecoveryForms();
+  showForgotFeedback('');
+});
+
+forgotForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const email = String(forgotEmail?.value ?? '').trim().toLowerCase();
+  showForgotFeedback('');
+  setForgotBusy(true);
+  try {
+    const res = await forgotPassword(email);
+    showForgotFeedback(res.message || 'Si el correo existe, te enviamos un enlace.', 'success');
+    showToast('Revisa tu correo para continuar.', 'info');
+  } catch (error) {
+    showForgotFeedback(error.message || 'No se pudo enviar el correo de recuperación.', 'error');
+  } finally {
+    setForgotBusy(false);
+  }
+});
+
+resetForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const token = String(resetToken?.value ?? '').trim();
+  const pass = String(resetPasswordInput?.value ?? '');
+  const confirm = String(resetPasswordConfirm?.value ?? '');
+  if (pass !== confirm) {
+    showResetFeedback('La confirmación no coincide.', 'error');
+    return;
+  }
+  showResetFeedback('');
+  setResetBusy(true);
+  try {
+    const res = await resetPassword(token, pass);
+    clearResetTokenFromUrl();
+    resetForm.reset();
+    hideRecoveryForms();
+    setAuthMode('login');
+    showResetFeedback('');
+    showToast(res.message || 'Contraseña actualizada. Inicia sesión.', 'success');
+  } catch (error) {
+    showResetFeedback(error.message || 'No se pudo restablecer la contraseña.', 'error');
+  } finally {
+    setResetBusy(false);
+  }
+});
+
 authForm.addEventListener('submit', async (event) => {
   event.preventDefault();
 
@@ -177,11 +236,145 @@ authForm.addEventListener('submit', async (event) => {
 
 logoutBtn.addEventListener('click', async () => {
   setLogoutBusy(true);
+  closeUserMenu();
 
   await Promise.allSettled([logout(), animateLogout()]);
 
   resetToAuth();
   showToast('Sesión cerrada. ¡Hasta pronto!', 'info');
+});
+
+profileOpen?.addEventListener('click', () => {
+  showProfileView();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+profileBack?.addEventListener('click', () => {
+  showTasksView();
+});
+
+profileForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const name = String(profileNameInput?.value ?? '').trim();
+  const email = String(profileEmailInput?.value ?? '').trim().toLowerCase();
+  showProfileFeedback('');
+  setProfileBusy(true);
+  try {
+    const user = await updateProfile(name, email);
+    syncProfileUser(user);
+    showProfileFeedback('Perfil actualizado.', 'success');
+    showToast('Perfil actualizado.', 'success');
+  } catch (error) {
+    if (handleSessionError(error)) return;
+    showProfileFeedback(error.message || 'No se pudo actualizar el perfil.', 'error');
+  } finally {
+    setProfileBusy(false);
+  }
+});
+
+passwordForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const current = String(passwordCurrent?.value ?? '');
+  const next = String(passwordNew?.value ?? '');
+  const confirm = String(passwordConfirm?.value ?? '');
+
+  if (next !== confirm) {
+    showPasswordFeedback('La confirmación no coincide.', 'error');
+    return;
+  }
+
+  showPasswordFeedback('');
+  setPasswordBusy(true);
+  try {
+    await updatePassword(current, next);
+    passwordForm.reset();
+    showPasswordFeedback('Contraseña actualizada.', 'success');
+    showToast('Contraseña actualizada.', 'success');
+  } catch (error) {
+    if (handleSessionError(error)) return;
+    showPasswordFeedback(error.message || 'No se pudo actualizar la contraseña.', 'error');
+  } finally {
+    setPasswordBusy(false);
+  }
+});
+
+backupDownload?.addEventListener('click', () => {
+  const payload = {
+    exported_at: new Date().toISOString(),
+    total: tasks.length,
+    tasks: tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      content: task.content ?? '',
+      completed: Boolean(task.completed),
+      created_at: task.created_at ?? null,
+    })),
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `taskflow-notas-${stamp}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast('Copia de seguridad descargada.', 'success');
+});
+
+backupImport?.addEventListener('click', () => {
+  backupFile?.click();
+});
+
+backupFile?.addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+
+  try {
+    const raw = JSON.parse(await file.text());
+    const items = Array.isArray(raw) ? raw : Array.isArray(raw?.tasks) ? raw.tasks : null;
+    if (!items) throw new Error('Formato inválido: se esperaba un arreglo de tareas.');
+
+    const existing = new Set(tasks.map((t) => `${String(t.title).trim()}\n${String(t.content ?? '').trim()}`));
+    let imported = 0;
+    let skipped = 0;
+    let failed = 0;
+
+    for (const item of items) {
+      const title = String(item?.title ?? '').trim();
+      const content = String(item?.content ?? '').trim();
+      const completed = Boolean(item?.completed);
+      if (!title) { skipped += 1; continue; }
+
+      const key = `${title}\n${content}`;
+      if (existing.has(key)) { skipped += 1; continue; }
+
+      try {
+        const created = await createTask(title, content);
+        let finalTask = created;
+        if (completed && !created.completed) {
+          finalTask = await toggleTask(created.id);
+        }
+        tasks = [finalTask, ...tasks];
+        existing.add(key);
+        imported += 1;
+      } catch (error) {
+        if (handleSessionError(error)) return;
+        failed += 1;
+      }
+    }
+
+    refresh();
+    const parts = [`${imported} importada${imported === 1 ? '' : 's'}`];
+    if (skipped) parts.push(`${skipped} omitida${skipped === 1 ? '' : 's'}`);
+    if (failed) parts.push(`${failed} con error`);
+    showToast(`Copia importada: ${parts.join(', ')}.`, failed ? 'error' : 'success');
+  } catch (error) {
+    showToast(error.message || 'No se pudo importar la copia.', 'error');
+  }
 });
 
 /* ---------- Tema ---------- */
@@ -301,6 +494,11 @@ search.addEventListener('input', () => {
 
 searchClear.addEventListener('click', () => clearSearch());
 
+loadMore.addEventListener('click', () => {
+  showMoreTasks();
+  refresh();
+});
+
 /* ---------- Acciones sobre tareas ---------- */
 
 async function handleToggle(id) {
@@ -346,6 +544,9 @@ async function handleDelete(id, item) {
   if (index === -1) return;
 
   const removed = tasks[index];
+  const confirmed = await confirmTaskDeletion(removed.title);
+  if (!confirmed) return;
+
   busyIds.add(id);
 
   // Adjuntamos el manejo de la promesa de inmediato para evitar
@@ -535,6 +736,8 @@ document.addEventListener('keydown', (event) => {
 
 initTheme();
 initDailyPhrase();
+initConfirmModal();
+initUserMenu();
 setAuthMode(authMode);
 
 /* ---------- PWA ---------- */
@@ -548,15 +751,19 @@ if ('serviceWorker' in navigator) {
 }
 
 (async function init() {
+  const resetToken = getResetTokenFromUrl();
   try {
     const user = await getSession();
 
     if (user) {
+      if (resetToken) clearResetTokenFromUrl();
       await enterApp(user);
     } else {
       showAuth();
+      if (resetToken) { setAuthMode('login'); showResetForm(resetToken); }
     }
   } catch {
     showAuth();
+    if (resetToken) { setAuthMode('login'); showResetForm(resetToken); }
   }
 })();

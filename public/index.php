@@ -6,6 +6,22 @@ use App\Controllers\TaskController;
 use App\Core\Http;
 use App\Core\Session;
 
+$loadEnv = static function (string $path): void {
+    if (!is_file($path) || !is_readable($path)) return;
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) continue;
+        [$key, $value] = array_map('trim', explode('=', $line, 2));
+        if ($key === '' || getenv($key) !== false || array_key_exists($key, $_ENV)) continue;
+        $value = trim($value, " \"'");
+        putenv($key . '=' . $value);
+        $_ENV[$key] = $value;
+        $_SERVER[$key] = $value;
+    }
+};
+$loadEnv(dirname(__DIR__) . '/.env');
+
 spl_autoload_register(static function (string $class): void {
     $prefix = 'App\\';
     if (strncmp($class, $prefix, strlen($prefix)) !== 0) {
@@ -47,8 +63,8 @@ try {
         return;
     }
 
-    // 2) CSRF en peticiones que modifican datos (login/registro aún no tienen token)
-    $csrfExempt = ['/api/auth/login', '/api/auth/register'];
+    // 2) CSRF en peticiones que modifican datos (login/registro/recuperación no tienen token)
+    $csrfExempt = ['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password'];
     if (!in_array($method, ['GET', 'HEAD'], true) && !in_array($path, $csrfExempt, true)) {
         if (!Session::validCsrf($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
             Http::json(['error' => 'Token CSRF inválido.'], 403);
@@ -67,6 +83,14 @@ try {
         $auth->register();
     } elseif ($path === '/api/auth/logout' && $method === 'POST') {
         $auth->logout();
+    } elseif ($path === '/api/auth/profile' && in_array($method, ['PATCH', 'PUT'], true)) {
+        $auth->updateProfile();
+    } elseif ($path === '/api/auth/password' && in_array($method, ['PATCH', 'PUT'], true)) {
+        $auth->updatePassword();
+    } elseif ($path === '/api/auth/forgot-password' && $method === 'POST') {
+        $auth->forgotPassword();
+    } elseif ($path === '/api/auth/reset-password' && $method === 'POST') {
+        $auth->resetPassword();
     } elseif ($path === '/api/tasks') {
         match ($method) {
             'GET'   => $tasks->index(),

@@ -38,6 +38,26 @@ export const register = async (name, email, password) =>
 
 export const logout = () => request(`${AUTH_URL}/logout`, { method: 'POST' });
 
+export const updateProfile = async (name, email) =>
+  (await request(`${AUTH_URL}/profile`, {
+    method: 'POST',
+    headers: { 'X-HTTP-Method-Override': 'PATCH' },
+    body: JSON.stringify({ name, email }),
+  })).data;
+
+export const updatePassword = async (current_password, new_password) =>
+  request(`${AUTH_URL}/password`, {
+    method: 'POST',
+    headers: { 'X-HTTP-Method-Override': 'PATCH' },
+    body: JSON.stringify({ current_password, new_password }),
+  });
+
+export const forgotPassword = (email) =>
+  request(`${AUTH_URL}/forgot-password`, { method: 'POST', body: JSON.stringify({ email }) });
+
+export const resetPassword = (token, password) =>
+  request(`${AUTH_URL}/reset-password`, { method: 'POST', body: JSON.stringify({ token, password }) });
+
 // --- Tareas ---
 export const getTasks = async () => (await request(BASE_URL)).data;
 

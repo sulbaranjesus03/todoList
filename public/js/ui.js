@@ -16,8 +16,41 @@ const els = {
   userArea: $('user-area'),
   userName: $('user-name'),
   userInitial: $('user-initial'),
+  userMenuToggle: $('user-menu-toggle'),
+  userMenu: $('user-menu'),
+  userInitialMenu: $('user-initial-menu'),
+  userNameMenu: $('user-name-menu'),
+  userEmailMenu: $('user-email-menu'),
+  profilePending: $('profile-pending'),
+  profileCompleted: $('profile-completed'),
+  profileOpen: $('profile-open'),
   logoutBtn: $('logout-btn'),
   themeToggle: $('theme-toggle'),
+
+  // Perfil
+  profileView: $('profile-view'),
+  profileBack: $('profile-back'),
+  profileAvatar: $('profile-avatar'),
+  profileName: $('profile-name'),
+  profileEmail: $('profile-email'),
+  profilePagePending: $('profile-page-pending'),
+  profilePageCompleted: $('profile-page-completed'),
+  profilePageTotal: $('profile-page-total'),
+  profileForm: $('profile-form'),
+  profileNameInput: $('profile-name-input'),
+  profileEmailInput: $('profile-email-input'),
+  profileSave: $('profile-save'),
+  profileFeedback: $('profile-feedback'),
+  passwordForm: $('password-form'),
+  passwordCurrent: $('password-current'),
+  passwordNew: $('password-new'),
+  passwordConfirm: $('password-confirm'),
+  passwordSave: $('password-save'),
+  passwordFeedback: $('password-feedback'),
+  backupDownload: $('backup-download'),
+  backupImport: $('backup-import'),
+  backupFile: $('backup-file'),
+  backupHint: $('backup-hint'),
 
   // Autenticación
   authForm: $('auth-form'),
@@ -36,12 +69,25 @@ const els = {
   passwordToggle: $('password-toggle'),
   tabs: document.querySelectorAll('[data-mode]'),
   authTabIndicator: $('auth-tab-indicator'),
+  forgotToggle: $('forgot-toggle'),
+  forgotForm: $('forgot-form'),
+  forgotEmail: $('forgot-email'),
+  forgotSubmit: $('forgot-submit'),
+  forgotFeedback: $('forgot-feedback'),
+  forgotCancel: $('forgot-cancel'),
+  resetForm: $('reset-form'),
+  resetToken: $('reset-token'),
+  resetPassword: $('reset-password'),
+  resetPasswordConfirm: $('reset-password-confirm'),
+  resetSubmit: $('reset-submit'),
+  resetFeedback: $('reset-feedback'),
 
   // Cabecera de la app
   greetingText: $('greeting-text'),
   greetingName: $('greeting-name'),
   todayLabel: $('today-label'),
   dailyPhrase: $('daily-phrase'),
+  dailyPhraseMobile: $('daily-phrase-mobile'),
   counter: $('counter'),
 
   // Estadísticas
@@ -81,6 +127,17 @@ const els = {
   searchClear: $('search-clear'),
   clearCompleted: $('clear-completed'),
   clearCompletedLabel: $('clear-completed-label'),
+  loadMoreWrap: $('load-more-wrap'),
+  loadMore: $('load-more'),
+  loadMoreText: $('load-more-text'),
+
+  // Confirmación
+  confirmModal: $('confirm-modal'),
+  confirmBackdrop: $('confirm-backdrop'),
+  confirmTitle: $('confirm-title'),
+  confirmMessage: $('confirm-message'),
+  confirmCancel: $('confirm-cancel'),
+  confirmAccept: $('confirm-accept'),
 
   // Notificaciones
   toastContainer: $('toast-container'),
@@ -234,15 +291,13 @@ const DAILY_PHRASES = [
 ];
 
 export function initDailyPhrase() {
-  if (!els.dailyPhrase) return;
-
   const now = new Date();
   const day = Math.floor(
     Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000,
   );
-
-  els.dailyPhrase.textContent =
-    DAILY_PHRASES[day % DAILY_PHRASES.length];
+  const phrase = DAILY_PHRASES[day % DAILY_PHRASES.length];
+  if (els.dailyPhrase) els.dailyPhrase.textContent = phrase;
+  if (els.dailyPhraseMobile) els.dailyPhraseMobile.textContent = phrase;
 }
 
 function greetingByHour() {
@@ -422,7 +477,7 @@ export function showToast(message, type = 'info') {
   animateElement(
     toast,
     [
-      { opacity: 0, transform: 'translateY(14px) scale(0.97)' },
+      { opacity: 0, transform: 'translateY(-14px) scale(0.97)' },
       { opacity: 1, transform: 'translateY(0) scale(1)' },
     ],
     260,
@@ -443,7 +498,7 @@ export function showToast(message, type = 'info') {
     const exit = toast.animate(
       [
         { opacity: 1, transform: 'translateY(0) scale(1)' },
-        { opacity: 0, transform: 'translateY(8px) scale(0.97)' },
+        { opacity: 0, transform: 'translateY(-10px) scale(0.97)' },
       ],
       { duration: 200, easing: 'ease-in', fill: 'forwards' },
     );
@@ -459,6 +514,41 @@ export function showToast(message, type = 'info') {
   });
 
   return dismiss;
+}
+
+
+let confirmResolver = null;
+
+function closeConfirm(result) {
+  if (!els.confirmModal) return;
+  els.confirmModal.classList.add('hidden');
+  els.confirmModal.classList.remove('flex');
+  els.confirmModal.setAttribute('aria-hidden', 'true');
+  const resolve = confirmResolver;
+  confirmResolver = null;
+  if (resolve) resolve(result);
+}
+
+export function confirmTaskDeletion(title = '') {
+  if (!els.confirmModal) return Promise.resolve(false);
+  els.confirmTitle.textContent = 'Eliminar tarea';
+  const safe = title ? `“${title}”` : 'esta tarea';
+  els.confirmMessage.textContent = `Vas a eliminar ${safe}. Esta acción no se puede deshacer.`;
+  els.confirmModal.classList.remove('hidden');
+  els.confirmModal.classList.add('flex');
+  els.confirmModal.setAttribute('aria-hidden', 'false');
+  els.confirmAccept.focus();
+  return new Promise((resolve) => { confirmResolver = resolve; });
+}
+
+export function initConfirmModal() {
+  if (!els.confirmModal) return;
+  els.confirmCancel?.addEventListener('click', () => closeConfirm(false));
+  els.confirmBackdrop?.addEventListener('click', () => closeConfirm(false));
+  els.confirmAccept?.addEventListener('click', () => closeConfirm(true));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !els.confirmModal.classList.contains('hidden')) closeConfirm(false);
+  });
 }
 
 
@@ -486,6 +576,75 @@ function resetPasswordVisibility() {
   document.querySelectorAll('[data-password-icon]').forEach((icon) => {
     icon.classList.toggle('hidden', icon.dataset.passwordIcon !== 'eye');
   });
+}
+
+export function toggleForgotForm(force) {
+  if (!els.forgotForm) return;
+  const show = typeof force === 'boolean' ? force : els.forgotForm.classList.contains('hidden');
+  els.forgotForm.classList.toggle('hidden', !show);
+  if (show) {
+    els.resetForm?.classList.add('hidden');
+    if (els.forgotEmail && !els.forgotEmail.value && els.emailInput?.value) {
+      els.forgotEmail.value = els.emailInput.value;
+    }
+    els.forgotEmail?.focus();
+  }
+}
+
+export function showResetForm(token = '') {
+  els.forgotForm?.classList.add('hidden');
+  els.resetForm?.classList.remove('hidden');
+  if (els.resetToken) els.resetToken.value = token;
+  if (token) {
+    els.authTitle.textContent = 'Restablece tu contraseña';
+    els.authSubtitle.textContent = 'Crea una nueva contraseña para volver a entrar.';
+  }
+}
+
+export function hideRecoveryForms() {
+  els.forgotForm?.classList.add('hidden');
+  els.resetForm?.classList.add('hidden');
+  if (els.resetToken) els.resetToken.value = '';
+  if (els.forgotFeedback) els.forgotFeedback.textContent = '';
+  if (els.resetFeedback) els.resetFeedback.textContent = '';
+}
+
+export function setForgotBusy(busy) {
+  if (els.forgotSubmit) {
+    els.forgotSubmit.disabled = busy;
+    els.forgotSubmit.textContent = busy ? 'Enviando...' : 'Enviar enlace';
+  }
+}
+
+export function showForgotFeedback(message, type = 'info') {
+  if (!els.forgotFeedback) return;
+  els.forgotFeedback.textContent = message;
+  els.forgotFeedback.className = 'text-xs ' + (type === 'error' ? 'text-red-600 dark:text-red-400' : type === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400');
+}
+
+export function setResetBusy(busy) {
+  if (els.resetSubmit) {
+    els.resetSubmit.disabled = busy;
+    els.resetSubmit.textContent = busy ? 'Guardando...' : 'Restablecer contraseña';
+  }
+}
+
+export function showResetFeedback(message, type = 'info') {
+  if (!els.resetFeedback) return;
+  els.resetFeedback.textContent = message;
+  els.resetFeedback.className = 'text-xs ' + (type === 'error' ? 'text-red-600 dark:text-red-400' : type === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400');
+}
+
+export function getResetTokenFromUrl() {
+  const url = new URL(window.location.href);
+  return (url.searchParams.get('reset') || '').trim();
+}
+
+export function clearResetTokenFromUrl() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has('reset')) return;
+  url.searchParams.delete('reset');
+  history.replaceState({}, '', url.pathname + (url.search ? '?' + url.searchParams.toString() : '') + url.hash);
 }
 
 export function togglePasswordVisibility() {
@@ -550,6 +709,8 @@ export function setAuthMode(mode) {
     : 'Inicia sesión o crea una cuenta para retomar tu día.';
 
   els.authSubmitLabel.textContent = isRegister ? 'Crear cuenta' : 'Iniciar sesión';
+  if (els.forgotToggle) els.forgotToggle.classList.toggle('hidden', isRegister);
+  if (isRegister) hideRecoveryForms();
 
   resetPasswordVisibility();
   showAuthError('');
@@ -603,6 +764,7 @@ export function setLogoutBusy(busy) {
 
 export function animateLogout() {
   if (!els.userArea || prefersReducedMotion()) return Promise.resolve();
+  closeUserMenu();
 
   const animation = els.userArea.animate(
     [
@@ -617,6 +779,110 @@ export function animateLogout() {
     .catch(() => {});
 }
 
+function setUserMenu(open) {
+  if (!els.userMenu || !els.userMenuToggle) return;
+  els.userMenu.classList.toggle('hidden', !open);
+  els.userMenuToggle.setAttribute('aria-expanded', String(open));
+}
+
+export function closeUserMenu() {
+  setUserMenu(false);
+}
+
+export function toggleUserMenu() {
+  if (!els.userMenu) return;
+  setUserMenu(els.userMenu.classList.contains('hidden'));
+}
+
+export function setProfileBusy(busy) {
+  if (els.profileSave) {
+    els.profileSave.disabled = busy;
+    els.profileSave.textContent = busy ? 'Guardando...' : 'Guardar cambios';
+  }
+}
+
+export function setPasswordBusy(busy) {
+  if (els.passwordSave) {
+    els.passwordSave.disabled = busy;
+    els.passwordSave.textContent = busy ? 'Actualizando...' : 'Actualizar contraseña';
+  }
+}
+
+export function showProfileFeedback(message, type = 'info') {
+  if (!els.profileFeedback) return;
+  els.profileFeedback.textContent = message;
+  els.profileFeedback.className = 'text-xs ' + (type === 'error'
+    ? 'text-red-600 dark:text-red-400'
+    : type === 'success'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : 'text-slate-500 dark:text-slate-400');
+}
+
+export function showPasswordFeedback(message, type = 'info') {
+  if (!els.passwordFeedback) return;
+  els.passwordFeedback.textContent = message;
+  els.passwordFeedback.className = 'text-xs ' + (type === 'error'
+    ? 'text-red-600 dark:text-red-400'
+    : type === 'success'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : 'text-slate-500 dark:text-slate-400');
+}
+
+export function syncProfileUser(user) {
+  const name = String(user?.name || 'amigo').trim() || 'amigo';
+  const email = String(user?.email || '').trim();
+  const initials = initialsFrom(name);
+  els.userName.textContent = name;
+  els.userInitial.textContent = initials;
+  if (els.userNameMenu) els.userNameMenu.textContent = name;
+  if (els.userInitialMenu) els.userInitialMenu.textContent = initials;
+  if (els.userEmailMenu) els.userEmailMenu.textContent = email;
+  if (els.profileName) els.profileName.textContent = name;
+  if (els.profileEmail) els.profileEmail.textContent = email;
+  if (els.profileAvatar) els.profileAvatar.textContent = initials;
+  if (els.profileNameInput) els.profileNameInput.value = name;
+  if (els.profileEmailInput) els.profileEmailInput.value = email;
+  els.greetingName.textContent = firstNameFrom(name);
+}
+
+export function initUserMenu() {
+  if (!els.userMenuToggle || !els.userMenu) return;
+  els.userMenuToggle.addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggleUserMenu();
+  });
+  els.userMenu.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const action = event.target.closest('[role="menuitem"], button');
+    if (action) closeUserMenu();
+  });
+  document.addEventListener('click', (event) => {
+    if (!els.userMenu.classList.contains('hidden') && !els.userArea.contains(event.target)) closeUserMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeUserMenu();
+  });
+}
+
+export function showProfileView() {
+  if (!els.profileView) return;
+  closeUserMenu();
+  els.authView.classList.add('hidden');
+  els.appView.classList.add('hidden');
+  els.profileView.classList.remove('hidden');
+  document.title = 'Perfil · TaskFlow';
+  els.profileBack?.focus({ preventScroll: true });
+}
+
+export function showTasksView() {
+  if (!els.profileView) return;
+  els.profileView.classList.add('hidden');
+  els.authView.classList.add('hidden');
+  els.appView.classList.remove('hidden');
+  document.title = 'Mis tareas · TaskFlow';
+  els.input?.focus({ preventScroll: true });
+}
+
 
 /* =========================================================
    TAREAS · CREACIÓN DE NODOS
@@ -624,7 +890,6 @@ export function animateLogout() {
 
 function appendHighlightedText(node, text, query) {
   const needle = query.trim();
-
   if (!needle) {
     node.textContent = text;
     return;
@@ -632,32 +897,26 @@ function appendHighlightedText(node, text, query) {
 
   const haystack = text.toLocaleLowerCase('es');
   const lowerNeedle = needle.toLocaleLowerCase('es');
-  let cursor = 0;
-  let index = haystack.indexOf(lowerNeedle);
-
+  const index = haystack.indexOf(lowerNeedle);
   if (index === -1) {
     node.textContent = text;
     return;
   }
 
-  while (index !== -1) {
-    if (index > cursor) {
-      node.append(document.createTextNode(text.slice(cursor, index)));
-    }
-
+  let cursor = 0;
+  let pos = index;
+  const frag = document.createDocumentFragment();
+  while (pos !== -1) {
+    if (pos > cursor) frag.append(document.createTextNode(text.slice(cursor, pos)));
     const mark = document.createElement('mark');
-    mark.className =
-      'rounded bg-amber-200/70 px-0.5 text-inherit dark:bg-amber-300/25 dark:text-amber-100';
-    mark.textContent = text.slice(index, index + lowerNeedle.length);
-    node.append(mark);
-
-    cursor = index + lowerNeedle.length;
-    index = haystack.indexOf(lowerNeedle, cursor);
+    mark.className = 'rounded bg-amber-200/70 px-0.5 text-inherit dark:bg-amber-300/25 dark:text-amber-100';
+    mark.textContent = text.slice(pos, pos + lowerNeedle.length);
+    frag.append(mark);
+    cursor = pos + lowerNeedle.length;
+    pos = haystack.indexOf(lowerNeedle, cursor);
   }
-
-  if (cursor < text.length) {
-    node.append(document.createTextNode(text.slice(cursor)));
-  }
+  if (cursor < text.length) frag.append(document.createTextNode(text.slice(cursor)));
+  node.append(frag);
 }
 
 function createTaskItem(task, query) {
@@ -669,11 +928,10 @@ function createTaskItem(task, query) {
   li.dataset.completed = String(completed);
   li.className =
     'group relative flex items-start gap-3 rounded-2xl border p-3.5 ' +
-    'shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-200 ' +
-    'hover:-translate-y-0.5 hover:shadow-md sm:p-4 ' +
+    'shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors duration-150 sm:p-4 ' +
     (completed
       ? 'border-slate-200/70 bg-slate-50/70 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-white/15'
-      : 'border-slate-200/80 bg-white hover:border-indigo-200 hover:shadow-indigo-500/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-indigo-400/25');
+      : 'border-slate-200/80 bg-white hover:border-indigo-200 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-indigo-400/25');
 
   /* Checkbox */
   const check = document.createElement('button');
@@ -708,7 +966,31 @@ function createTaskItem(task, query) {
     (completed
       ? 'text-slate-400/90 dark:text-slate-500'
       : 'text-slate-500 dark:text-slate-400');
-  if (contentText) appendHighlightedText(note, contentText, query);
+  let expandBtn = null;
+  if (contentText) {
+    appendHighlightedText(note, contentText, query);
+    const isLong = contentText.length > 180 || contentText.split(/\n/).length > 3;
+    if (isLong) {
+      note.style.display = '-webkit-box';
+      note.style.WebkitLineClamp = '3';
+      note.style.WebkitBoxOrient = 'vertical';
+      note.style.overflow = 'hidden';
+      expandBtn = document.createElement('button');
+      expandBtn.type = 'button';
+      expandBtn.className = 'mt-1 inline-flex min-h-9 items-center text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-500 dark:text-indigo-300 dark:hover:text-indigo-200';
+      expandBtn.textContent = 'Ver más';
+      expandBtn.addEventListener('click', () => {
+        const expanded = expandBtn.dataset.expanded === 'true';
+        expandBtn.dataset.expanded = String(!expanded);
+        note.style.display = expanded ? '-webkit-box' : '';
+        note.style.WebkitLineClamp = expanded ? '3' : '';
+        note.style.WebkitBoxOrient = expanded ? 'vertical' : '';
+        note.style.overflow = expanded ? 'hidden' : '';
+        note.style.whiteSpace = expanded ? '' : '';
+        expandBtn.textContent = expanded ? 'Ver más' : 'Ver menos';
+      });
+    }
+  }
 
   const meta = document.createElement('div');
   meta.className = 'mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]';
@@ -732,6 +1014,7 @@ function createTaskItem(task, query) {
   content.append(title);
 
   if (contentText) content.append(note);
+  if (expandBtn) content.append(expandBtn);
 
   content.append(meta);
 
@@ -744,10 +1027,10 @@ function createTaskItem(task, query) {
   edit.dataset.action = 'edit';
   edit.setAttribute('aria-label', 'Editar tarea');
   edit.className =
-    'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-400 ' +
-    'transition-all duration-200 hover:bg-indigo-50 hover:text-indigo-600 active:scale-90 ' +
+    'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 ' +
+    'transition-colors duration-150 hover:bg-indigo-50 hover:text-indigo-600 active:scale-95 ' +
     'dark:text-slate-500 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300 ' +
-    'sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
+    'sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
   edit.innerHTML = ICONS.pencil;
 
   /* Eliminar */
@@ -756,10 +1039,10 @@ function createTaskItem(task, query) {
   del.dataset.action = 'delete';
   del.setAttribute('aria-label', 'Eliminar tarea');
   del.className =
-    'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-400 ' +
-    'transition-all duration-200 hover:bg-red-50 hover:text-red-600 active:scale-90 ' +
+    'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 ' +
+    'transition-colors duration-150 hover:bg-red-50 hover:text-red-600 active:scale-95 ' +
     'dark:text-slate-500 dark:hover:bg-red-500/10 dark:hover:text-red-300 ' +
-    'sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
+    'sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
   del.innerHTML = ICONS.trash;
 
   actions.append(edit, del);
@@ -795,7 +1078,7 @@ function updateFilterButtons(filter, counts) {
   els.filterGroup.querySelectorAll('[data-filter]').forEach((button) => {
     const active = button.dataset.filter === filter;
     const base =
-      'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-all duration-200';
+      'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all duration-200 sm:py-1.5';
 
     button.className = active
       ? `${base} bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/5 dark:bg-white/10 dark:text-white dark:ring-white/10`
@@ -819,6 +1102,11 @@ function updateStats(tasks) {
   setStatValue(els.statPending, pending);
   setStatValue(els.statCompleted, completed);
   setStatValue(els.statProgress, `${percent}%`);
+  if (els.profilePending) els.profilePending.textContent = String(pending);
+  if (els.profileCompleted) els.profileCompleted.textContent = String(completed);
+  if (els.profilePagePending) els.profilePagePending.textContent = String(pending);
+  if (els.profilePageCompleted) els.profilePageCompleted.textContent = String(completed);
+  if (els.profilePageTotal) els.profilePageTotal.textContent = String(total);
 
   if (els.progressBar) els.progressBar.style.width = `${percent}%`;
   if (els.progressTrack) {
@@ -937,12 +1225,30 @@ function updateEmpty(visibleCount, total, filter, query) {
    TAREAS · RENDER
    ========================================================= */
 
+const PAGE_SIZE = 10;
+let renderLimit = PAGE_SIZE;
+let lastRenderKey = '';
+
+export function resetRenderLimit() {
+  renderLimit = PAGE_SIZE;
+  lastRenderKey = '';
+}
+
+export function showMoreTasks() {
+  renderLimit += PAGE_SIZE;
+}
+
 export function renderTasks(tasks, { filter = 'all', query = '' } = {}) {
   const validFilter = ['all', 'pending', 'completed'].includes(filter)
     ? filter
     : 'all';
   const search = query.trim();
   const lowerSearch = search.toLocaleLowerCase('es');
+  const renderKey = `${validFilter}|${lowerSearch}`;
+  if (renderKey !== lastRenderKey) {
+    renderLimit = PAGE_SIZE;
+    lastRenderKey = renderKey;
+  }
 
   const visible = tasks.filter((task) => {
     const matchesFilter =
@@ -963,19 +1269,20 @@ export function renderTasks(tasks, { filter = 'all', query = '' } = {}) {
     completed: tasks.filter((task) => task.completed).length,
   };
 
-  els.list.replaceChildren(...visible.map((task) => createTaskItem(task, search)));
+  const shown = visible.slice(0, renderLimit);
+  els.list.replaceChildren(...shown.map((task) => createTaskItem(task, search)));
 
-  // Al buscar no animamos para evitar parpadeos en cada pulsación.
-  if (!search) {
+  // Animación suave solo para lotes pequeños iniciales (evita costo en listas grandes).
+  if (!search && shown.length <= PAGE_SIZE) {
     [...els.list.children].forEach((item, index) => {
       animateElement(
         item,
         [
-          { opacity: 0, transform: 'translateY(8px)' },
+          { opacity: 0, transform: 'translateY(6px)' },
           { opacity: 1, transform: 'translateY(0)' },
         ],
-        240,
-        { delay: Math.min(index, 10) * 28 },
+        180,
+        { delay: Math.min(index, 8) * 18 },
       );
     });
   }
@@ -987,6 +1294,16 @@ export function renderTasks(tasks, { filter = 'all', query = '' } = {}) {
   const hasSearch = Boolean(search);
   els.searchClear.classList.toggle('hidden', !hasSearch);
   els.searchClear.classList.toggle('flex', hasSearch);
+
+  const remaining = Math.max(0, visible.length - shown.length);
+  const showMore = remaining > 0;
+  els.loadMoreWrap.classList.toggle('hidden', !showMore);
+  els.loadMoreWrap.classList.toggle('flex', showMore);
+  if (els.loadMoreText) {
+    els.loadMoreText.textContent = showMore
+      ? `Mostrando ${shown.length} de ${visible.length} tareas`
+      : '';
+  }
 
   setClearCompletedVisible(counts.completed > 0);
 
@@ -1209,6 +1526,7 @@ export function resetTasksView() {
   els.searchClear.classList.remove('flex');
   setClearCompletedConfirm(false);
   setClearCompletedVisible(false);
+  resetRenderLimit();
   updateTaskLength();
   updateContentHeight();
   showError('');
@@ -1230,11 +1548,13 @@ export const focusComposer = () => {
 
 export function showAuth() {
   els.appView.classList.add('hidden');
+  els.profileView?.classList.add('hidden');
   els.authView.classList.remove('hidden');
 
   els.userArea.getAnimations().forEach((animation) => animation.cancel());
   els.userArea.classList.add('hidden');
   els.userArea.classList.remove('flex');
+  closeUserMenu();
 
   document.title = 'Iniciar sesión · TaskFlow';
 
@@ -1252,16 +1572,30 @@ export function showAuth() {
 
 export function showApp(user) {
   const name = String(user?.name || 'amigo').trim() || 'amigo';
+  const email = String(user?.email || '').trim();
+  const initials = initialsFrom(name);
 
   els.authView.classList.add('hidden');
+  els.profileView?.classList.add('hidden');
   els.appView.classList.remove('hidden');
 
   els.userArea.getAnimations().forEach((animation) => animation.cancel());
   els.userArea.classList.remove('hidden');
   els.userArea.classList.add('flex');
+  closeUserMenu();
 
   els.userName.textContent = name;
-  els.userInitial.textContent = initialsFrom(name);
+  els.userInitial.textContent = initials;
+  if (els.userNameMenu) els.userNameMenu.textContent = name;
+  if (els.userInitialMenu) els.userInitialMenu.textContent = initials;
+  if (els.userEmailMenu) els.userEmailMenu.textContent = email;
+  if (els.profileName) els.profileName.textContent = name;
+  if (els.profileEmail) els.profileEmail.textContent = email;
+  if (els.profileAvatar) els.profileAvatar.textContent = initials;
+  if (els.profileNameInput) els.profileNameInput.value = name;
+  if (els.profileEmailInput) els.profileEmailInput.value = email;
+  if (els.profileFeedback) { els.profileFeedback.textContent = ''; els.profileFeedback.className = 'text-xs text-slate-500 dark:text-slate-400'; }
+  if (els.passwordFeedback) { els.passwordFeedback.textContent = ''; els.passwordFeedback.className = 'text-xs text-slate-500 dark:text-slate-400'; }
   els.greetingName.textContent = firstNameFrom(name);
   els.greetingText.textContent = greetingByHour();
   els.todayLabel.textContent = todayLabel();

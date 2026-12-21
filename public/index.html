@@ -166,7 +166,7 @@
 
     <!-- Topbar -->
     <header
-        class="sticky top-0 z-40 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#070b16]/80">
+        class="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 dark:border-white/10 dark:bg-[#070b16]/95">
         <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
 
             <!-- Marca -->
@@ -207,12 +207,13 @@
                 </button>
 
                 <!-- Área de usuario -->
-                <div id="user-area" class="hidden items-center gap-1.5 sm:gap-3">
-                    <div class="flex items-center gap-2.5 rounded-2xl px-1.5 py-1 sm:border sm:border-slate-200/80 sm:bg-white sm:px-2.5 sm:py-1.5 sm:shadow-sm dark:sm:border-white/10 dark:sm:bg-white/[0.03]">
+                <div id="user-area" class="relative hidden items-center gap-1.5 sm:gap-3">
+                    <button id="user-menu-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu"
+                        class="flex items-center gap-2.5 rounded-2xl px-1.5 py-1 transition-all duration-200 hover:bg-slate-100/80 active:scale-[.99] sm:border sm:border-slate-200/80 sm:bg-white sm:px-2.5 sm:py-1.5 sm:shadow-sm sm:hover:bg-white dark:hover:bg-white/10 dark:sm:border-white/10 dark:sm:bg-white/[0.03]">
                         <div id="user-initial"
                             class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-indigo-100 to-violet-100 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200/80 dark:from-indigo-500/20 dark:to-violet-500/20 dark:text-indigo-200 dark:ring-indigo-400/20">
                         </div>
-                        <div class="hidden min-w-0 sm:block">
+                        <div class="hidden min-w-0 sm:block text-left">
                             <p id="user-name"
                                 class="max-w-[9rem] truncate text-[13px] font-semibold leading-tight text-slate-800 dark:text-slate-100">
                             </p>
@@ -220,19 +221,53 @@
                                 <span class="h-1 w-1 rounded-full bg-emerald-500"></span> Sesión activa
                             </p>
                         </div>
-                    </div>
-
-                    <button id="logout-btn" type="button"
-                        class="group flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-600 active:scale-95 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300 dark:hover:border-red-400/30 dark:hover:bg-red-500/10 dark:hover:text-red-300 sm:px-3.5">
-                        <svg class="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
-                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                            <path d="m16 17 5-5-5-5" />
-                            <path d="M21 12H9" />
+                        <svg class="hidden h-4 w-4 text-slate-400 dark:text-slate-500 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6" />
                         </svg>
-                        <span class="hidden sm:inline">Salir</span>
                     </button>
+
+                    <div id="user-menu" role="menu" aria-label="Perfil de usuario"
+                        class="absolute right-0 top-[calc(100%+0.6rem)] z-50 hidden w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xl shadow-slate-900/10 dark:border-white/10 dark:bg-slate-900">
+                        <div class="flex items-center gap-3 rounded-xl bg-slate-50/80 p-3 dark:bg-white/[0.04]">
+                            <div id="user-initial-menu"
+                                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-100 to-violet-100 text-sm font-bold text-indigo-700 ring-1 ring-indigo-200/80 dark:from-indigo-500/20 dark:to-violet-500/20 dark:text-indigo-200 dark:ring-indigo-400/20">
+                            </div>
+                            <div class="min-w-0">
+                                <p id="user-name-menu" class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100"></p>
+                                <p id="user-email-menu" class="truncate text-xs text-slate-500 dark:text-slate-400"></p>
+                            </div>
+                        </div>
+
+                        <div class="mt-3 grid grid-cols-2 gap-2">
+                            <div class="rounded-xl border border-slate-200/80 bg-white px-3 py-2 dark:border-white/10 dark:bg-white/[0.02]">
+                                <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Pendientes</p>
+                                <p id="profile-pending" class="mt-1 text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">0</p>
+                            </div>
+                            <div class="rounded-xl border border-slate-200/80 bg-white px-3 py-2 dark:border-white/10 dark:bg-white/[0.02]">
+                                <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Hechas</p>
+                                <p id="profile-completed" class="mt-1 text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">0</p>
+                            </div>
+                        </div>
+
+                        <button id="profile-open" type="button" role="menuitem"
+                            class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-all duration-200 hover:bg-slate-50 active:scale-[.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20 21a8 8 0 0 0-16 0" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                            Ver perfil
+                        </button>
+
+                        <button id="logout-btn" type="button" role="menuitem"
+                            class="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 transition-all duration-200 hover:bg-red-100 active:scale-[.98] dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/15">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                                <path d="m16 17 5-5-5-5" />
+                                <path d="M21 12H9" />
+                            </svg>
+                            Cerrar sesión
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -266,7 +301,7 @@
                     <div class="relative">
                         <div class="flex items-center gap-3">
                             <div
-                                class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur">
+                                class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
                                 <svg class="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                     stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"
                                     aria-hidden="true">
@@ -281,7 +316,7 @@
 
                     <div class="relative my-10">
                         <span
-                            class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-indigo-100 backdrop-blur">
+                            class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-indigo-100">
                             <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
                             Productividad sin fricción
                         </span>
@@ -525,6 +560,43 @@
                         </button>
                     </form>
 
+                    <div class="mt-4 text-center">
+                        <button id="forgot-toggle" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-300 dark:hover:text-indigo-200">¿Olvidaste tu contraseña?</button>
+                    </div>
+
+                    <form id="forgot-form" class="mt-4 hidden space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]" autocomplete="off">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Recuperar contraseña</p>
+                                <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Te enviaremos un enlace seguro para crear una nueva contraseña.</p>
+                            </div>
+                            <button id="forgot-cancel" type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">Cerrar</button>
+                        </div>
+                        <label for="forgot-email" class="sr-only">Correo para recuperar contraseña</label>
+                        <input id="forgot-email" name="email" type="email" required maxlength="254" placeholder="tu@email.com" autocomplete="email"
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 placeholder:text-slate-400 transition-all duration-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-indigo-400">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <button id="forgot-submit" type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-slate-800 active:scale-[.98] disabled:opacity-60 dark:bg-white dark:text-slate-900">Enviar enlace</button>
+                            <p id="forgot-feedback" class="text-xs text-slate-500 dark:text-slate-400" aria-live="polite"></p>
+                        </div>
+                    </form>
+
+                    <form id="reset-form" class="mt-4 hidden space-y-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 p-4 dark:border-indigo-400/20 dark:bg-indigo-500/10" autocomplete="off">
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Crear nueva contraseña</p>
+                        <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">Usa mínimo 8 caracteres. Al guardar podrás iniciar sesión.</p>
+                        <input id="reset-token" name="token" type="hidden">
+                        <label for="reset-password" class="sr-only">Nueva contraseña</label>
+                        <input id="reset-password" name="password" type="password" required minlength="8" maxlength="72" placeholder="Nueva contraseña" autocomplete="new-password"
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 placeholder:text-slate-400 transition-all duration-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-indigo-400">
+                        <label for="reset-password-confirm" class="sr-only">Confirmar contraseña</label>
+                        <input id="reset-password-confirm" name="password_confirm" type="password" required minlength="8" maxlength="72" placeholder="Confirmar contraseña" autocomplete="new-password"
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 placeholder:text-slate-400 transition-all duration-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-indigo-400">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <button id="reset-submit" type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-indigo-500 active:scale-[.98] disabled:opacity-60">Restablecer contraseña</button>
+                            <p id="reset-feedback" class="text-xs text-slate-500 dark:text-slate-400" aria-live="polite"></p>
+                        </div>
+                    </form>
+
                     <div
                         class="mt-6 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-400 ring-1 ring-slate-200/60 dark:bg-white/[0.03] dark:text-slate-500 dark:ring-white/10">
                         <svg class="h-4 w-4 shrink-0 text-emerald-500" viewBox="0 0 24 24" fill="none"
@@ -536,6 +608,123 @@
                         Contraseña cifrada y sesión protegida. Nunca compartimos tus datos.
                     </div>
                 </div>
+            </div>
+        </section>
+
+        <!-- ============================ VISTA PERFIL ========================= -->
+        <section id="profile-view" class="hidden">
+            <div class="mx-auto max-w-3xl space-y-5">
+                <div class="flex items-center justify-between gap-3">
+                    <button id="profile-back" type="button"
+                        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:bg-slate-50 active:scale-[.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m15 18-6-6 6-6" />
+                        </svg>
+                        Volver a tareas
+                    </button>
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Perfil</span>
+                </div>
+
+                <article class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-6">
+                    <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+                        <div id="profile-avatar"
+                            class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-100 to-violet-100 text-xl font-extrabold text-indigo-700 ring-1 ring-indigo-200/80 dark:from-indigo-500/20 dark:to-violet-500/20 dark:text-indigo-200 dark:ring-indigo-400/20">
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Tu cuenta</p>
+                            <h1 id="profile-name" class="mt-1 truncate text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white"></h1>
+                            <p id="profile-email" class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400"></p>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02]">
+                            <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Pendientes</p>
+                            <p id="profile-page-pending" class="mt-2 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">0</p>
+                        </div>
+                        <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02]">
+                            <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Completadas</p>
+                            <p id="profile-page-completed" class="mt-2 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">0</p>
+                        </div>
+                        <div class="col-span-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02] sm:col-span-1">
+                            <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Total</p>
+                            <p id="profile-page-total" class="mt-2 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">0</p>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-6">
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Editar perfil</h2>
+                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Actualiza tu nombre y correo.</p>
+                    <form id="profile-form" class="mt-4 grid gap-3 sm:grid-cols-2" autocomplete="off">
+                        <div>
+                            <label for="profile-name-input" class="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Nombre</label>
+                            <input id="profile-name-input" name="name" type="text" minlength="2" maxlength="50" required
+                                class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-indigo-400 dark:focus:bg-white/[0.06]">
+                        </div>
+                        <div>
+                            <label for="profile-email-input" class="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Correo</label>
+                            <input id="profile-email-input" name="email" type="email" maxlength="254" required
+                                class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-indigo-400 dark:focus:bg-white/[0.06]">
+                        </div>
+                        <div class="sm:col-span-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <button id="profile-save" type="submit"
+                                class="inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/20 transition-all duration-200 hover:bg-indigo-500 active:scale-[.98]">Guardar cambios</button>
+                            <p id="profile-feedback" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                        </div>
+                    </form>
+                </article>
+
+                <article class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-6">
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Cambiar contraseña</h2>
+                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Por seguridad, confirma tu contraseña actual.</p>
+                    <form id="password-form" class="mt-4 grid gap-3" autocomplete="off">
+                        <div>
+                            <label for="password-current" class="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Contraseña actual</label>
+                            <input id="password-current" name="current_password" type="password" required minlength="8" maxlength="72"
+                                class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-indigo-400 dark:focus:bg-white/[0.06]">
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label for="password-new" class="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Nueva contraseña</label>
+                                <input id="password-new" name="new_password" type="password" required minlength="8" maxlength="72"
+                                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-indigo-400 dark:focus:bg-white/[0.06]">
+                            </div>
+                            <div>
+                                <label for="password-confirm" class="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Confirmar nueva</label>
+                                <input id="password-confirm" name="confirm_password" type="password" required minlength="8" maxlength="72"
+                                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-indigo-400 dark:focus:bg-white/[0.06]">
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <button id="password-save" type="submit"
+                                class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:bg-slate-50 active:scale-[.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]">Actualizar contraseña</button>
+                            <p id="password-feedback" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                        </div>
+                    </form>
+                </article>
+
+                <article class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-6">
+                    <div class="flex items-start gap-3">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/20">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                <path d="M7 10l5 5 5-5" />
+                                <path d="M12 15V3" />
+                            </svg>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-base font-bold text-slate-900 dark:text-white">Copia de seguridad</h2>
+                            <p class="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">Descarga o importa un JSON con tus notas/tareas.</p>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                        <button id="backup-download" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/20 transition-all duration-200 hover:bg-indigo-500 active:scale-[.98]">Descargar copia</button>
+                        <button id="backup-import" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:bg-slate-50 active:scale-[.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]">Importar copia</button>
+                        <input id="backup-file" type="file" accept="application/json,.json" class="hidden">
+                        <p id="backup-hint" class="text-xs text-slate-400 dark:text-slate-500">JSON exportado desde TaskFlow.</p>
+                    </div>
+                </article>
             </div>
         </section>
 
@@ -750,23 +939,23 @@
                         <div class="border-b border-slate-100 p-4 dark:border-white/10 sm:p-5">
                             <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
 
-                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                                     <div id="filter-group" role="tablist" aria-label="Filtrar tareas"
-                                        class="inline-flex rounded-xl bg-slate-100/90 p-1 ring-1 ring-slate-200/60 dark:bg-white/5 dark:ring-white/10">
+                                        class="grid w-full grid-cols-3 rounded-xl bg-slate-100/90 p-1 ring-1 ring-slate-200/60 dark:bg-white/5 dark:ring-white/10 sm:inline-flex sm:w-auto">
                                         <button type="button" data-filter="all" role="tab" aria-selected="false"
-                                            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-slate-500 transition-all duration-200 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+                                            class="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-500 transition-all duration-200 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 sm:py-1.5">
                                             Todas
                                             <span data-count="all"
                                                 class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-300">0</span>
                                         </button>
                                         <button type="button" data-filter="pending" role="tab" aria-selected="true"
-                                            class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-900 shadow-sm ring-1 ring-slate-900/5 transition-all duration-200 dark:bg-white/10 dark:text-white dark:ring-white/10">
+                                            class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-2 text-[13px] font-semibold text-slate-900 shadow-sm ring-1 ring-slate-900/5 transition-all duration-200 dark:bg-white/10 dark:text-white dark:ring-white/10 sm:py-1.5">
                                             Pendientes
                                             <span data-count="pending"
                                                 class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-300">0</span>
                                         </button>
                                         <button type="button" data-filter="completed" role="tab" aria-selected="false"
-                                            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-slate-500 transition-all duration-200 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+                                            class="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-500 transition-all duration-200 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 sm:py-1.5">
                                             Hechas
                                             <span data-count="completed"
                                                 class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-300">0</span>
@@ -882,7 +1071,31 @@
 
                             <!-- Tareas -->
                             <ul id="task-list" class="space-y-2.5" role="list"></ul>
+
+                            <div id="load-more-wrap" class="mt-4 hidden flex-col items-stretch gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between">
+                                <p id="load-more-text" class="text-xs font-medium text-slate-500 dark:text-slate-400"></p>
+                                <button id="load-more" type="button"
+                                    class="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:border-indigo-200 hover:text-indigo-600 active:scale-[.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-indigo-400/30 dark:hover:text-indigo-300 sm:w-auto sm:text-xs">
+                                    Ver más
+                                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="m6 9 6 6 6-6" />
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
+                    </section>
+
+                    <!-- Consejo (móvil) -->
+                    <section
+                        class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-600 p-4 text-white shadow-lg shadow-indigo-500/20 lg:hidden">
+                        <div aria-hidden="true"
+                            class="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/10 blur-2xl"></div>
+                        <p class="relative text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
+                            Consejo del día
+                        </p>
+                        <p id="daily-phrase-mobile" class="relative mt-2 text-sm font-medium leading-relaxed">
+                            Divide las tareas grandes en pasos pequeños. Avanzar es más fácil cuando sabes cuál es el siguiente.
+                        </p>
                     </section>
                 </div>
 
@@ -1025,9 +1238,34 @@
         </div>
     </main>
 
+    <!-- Modal de confirmación -->
+    <div id="confirm-modal" class="fixed inset-0 z-[90] hidden items-end justify-center p-3 sm:items-center sm:p-4" aria-hidden="true">
+        <div id="confirm-backdrop" class="absolute inset-0 bg-slate-950/45"></div>
+        <div id="confirm-panel" role="dialog" aria-modal="true" aria-labelledby="confirm-title"
+            class="relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl rounded-b-2xl border border-slate-200/80 bg-white p-5 shadow-2xl shadow-slate-900/20 dark:border-white/10 dark:bg-slate-900 sm:rounded-3xl">
+            <div class="flex items-start gap-3">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-red-100 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-400/20">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" />
+                    </svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h2 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white">Eliminar tarea</h2>
+                    <p id="confirm-message" class="mt-1.5 break-words text-sm leading-relaxed text-slate-500 dark:text-slate-400"></p>
+                </div>
+            </div>
+            <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
+                <button id="confirm-cancel" type="button"
+                    class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-all duration-200 hover:bg-slate-50 active:scale-[.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08] sm:w-auto">Cancelar</button>
+                <button id="confirm-accept" type="button"
+                    class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-500/20 transition-all duration-200 hover:bg-red-500 active:scale-[.98] sm:w-auto">Eliminar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Notificaciones -->
     <div id="toast-container" aria-live="polite" aria-atomic="false"
-        class="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:items-end">
+        class="pointer-events-none fixed inset-x-0 top-[4.5rem] z-[70] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:top-4 sm:right-4 sm:items-end sm:px-0">
     </div>
 
     <script type="module" src="js/app.js"></script>
