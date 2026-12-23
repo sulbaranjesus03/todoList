@@ -1,5 +1,11 @@
 const BASE_URL = '/api/tasks';
 const AUTH_URL = '/api/auth';
+const CSRF_EXEMPT = new Set([
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+]);
 
 let csrfToken = null;
 export const getCsrfToken = () => csrfToken;
@@ -27,8 +33,8 @@ async function request(url, options = {}) {
     headers.set('Content-Type', 'application/json');
   }
 
-  // CSRF solo en mutaciones no-auth (las rutas /api/auth/* están exentas)
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !url.startsWith(AUTH_URL)) {
+  // CSRF en toda mutación excepto login/registro/recuperación (según el front controller).
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !CSRF_EXEMPT.has(url)) {
     if (csrfToken) headers.set('X-CSRF-Token', csrfToken);
   }
 
@@ -88,7 +94,10 @@ async function authRequest(url, options = {}) {
 
 export const getSession = async () => {
   const payload = await authRequest(`${AUTH_URL}/me`);
-  return payload?.data ?? null;
+  if (!payload || typeof payload !== 'object' || !('data' in payload)) {
+    throw new ApiError('No se pudo verificar la sesión. Recarga la página.', 0);
+  }
+  return payload.data ?? null;
 };
 
 export const register = async (name, email, password) =>

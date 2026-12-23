@@ -106,9 +106,13 @@ const els = {
 
   // Tareas
   form: $('task-form'),
+  composerShell: $('composer-shell'),
+  taskHintLabel: $('task-hint-label'),
   input: $('task-input'),
+  taskTitleIcon: $('task-title-icon'),
   taskContent: $('task-content'),
   taskSubmit: $('task-submit'),
+  taskSubmitPath: $('task-submit-path'),
   taskSubmitLabel: $('task-submit-label'),
   taskSubmitSpinner: $('task-submit-spinner'),
   taskSubmitIcon: $('task-submit-icon'),
@@ -120,6 +124,8 @@ const els = {
   composerSubtaskInput: $('composer-subtask-input'),
   composerSubtaskAdd: $('composer-subtask-add'),
   composerChecklistCount: $('composer-checklist-count'),
+  formatToolbar: $('format-toolbar'),
+  formatButtons: [...document.querySelectorAll('#format-toolbar [data-format]')],
   list: $('task-list'),
   loading: $('loading'),
   empty: $('empty'),
@@ -925,6 +931,94 @@ function appendHighlightedText(node, text, query) {
   node.append(frag);
 }
 
+const RICH_PATTERN = /(\\[*_\[\\])|(\*\*([^*\n]+)\*\*|__([^_\n]+)__|\[color=(#[0-9a-fA-F]{6})\]([\s\S]*?)\[\/color\])/g;
+
+function buildRichNodes(text, query) {
+  const value = String(text ?? '');
+  const nodes = [];
+  const pattern = new RegExp(RICH_PATTERN.source, 'g');
+  let cursor = 0;
+  let match;
+
+  const pushText = (chunk) => {
+    if (!chunk) return;
+    const span = document.createElement('span');
+    appendHighlightedText(span, chunk, query);
+    if (span.childNodes.length === 1 && span.firstChild.nodeType === Node.TEXT_NODE) {
+      nodes.push(document.createTextNode(span.firstChild.nodeValue));
+    } else {
+      nodes.push(...span.childNodes);
+    }
+  };
+
+  while ((match = pattern.exec(value)) !== null) {
+    pushText(value.slice(cursor, match.index));
+    if (match[1] !== undefined) {
+      pushText(match[1].slice(1));
+      cursor = match.index + match[0].length;
+      continue;
+    }
+    const span = document.createElement('span');
+    if (match[3] !== undefined) span.className = 'font-bold';
+    else if (match[4] !== undefined) span.className = 'underline';
+    else if (match[5] !== undefined) span.style.color = match[5];
+    const inner = match[6] ?? match[3] ?? match[4] ?? '';
+    const nested = buildRichNodes(inner, query);
+    if (nested.length === 1 && nested[0].nodeType === Node.TEXT_NODE && !query.trim()) span.textContent = nested[0].nodeValue;
+    else span.append(...nested);
+    nodes.push(span);
+    cursor = match.index + match[0].length;
+  }
+  pushText(value.slice(cursor));
+  return nodes;
+}
+
+function appendRichText(node, text, query) {
+  node.append(...buildRichNodes(text, query));
+}
+
+export function setComposerRichText(value) {
+  if (!els.taskContent) return;
+  els.taskContent.replaceChildren(...buildRichNodes(value ?? '', ''));
+  updateContentHeight();
+}
+
+export function getComposerRichText() {
+  if (!els.taskContent) return '';
+  const serialize = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue.replace(/([*_\[\\])/g, '\\$1');
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    if (node.tagName === 'BR') return '\n';
+    const children = [...node.childNodes].map(serialize).join('');
+    const classes = typeof node.className === 'string' ? node.className : '';
+    const color = node.style?.color || (node.tagName === 'FONT' ? node.getAttribute('color') || '' : '');
+    if (classes.includes('font-bold') || node.tagName === 'B' || node.tagName === 'STRONG') return `**${children}**`;
+    if (classes.includes('underline') || node.tagName === 'U') return `__${children}__`;
+    if (/^#[0-9a-fA-F]{6}$/.test(color)) return `[color=${color}]${children}[/color]`;
+    return children;
+  };
+  return [...els.taskContent.childNodes].map(serialize).join('');
+}
+
+export function showFormatToolbar(rect) {
+  const toolbar = els.formatToolbar;
+  if (!toolbar) return;
+  toolbar.classList.remove('hidden');
+  toolbar.classList.add('flex');
+  const width = toolbar.offsetWidth;
+  const height = toolbar.offsetHeight;
+  const left = Math.min(Math.max(rect.left + rect.width / 2, width / 2 + 8), window.innerWidth - width / 2 - 8);
+  const top = rect.top - height - 10 > 8 ? rect.top - height - 10 : rect.bottom + 10;
+  toolbar.style.left = `${left}px`;
+  toolbar.style.top = `${Math.min(top, window.innerHeight - height - 8)}px`;
+}
+
+export function hideFormatToolbar() {
+  if (!els.formatToolbar) return;
+  els.formatToolbar.classList.add('hidden');
+  els.formatToolbar.classList.remove('flex');
+}
+
 function createSubtaskNode(taskId, subtask) {
   const row = document.createElement('div');
   row.dataset.subtaskId = String(subtask.id);
@@ -1007,7 +1101,7 @@ function createTaskItem(task, query) {
       : 'text-slate-500 dark:text-slate-400');
   let expandBtn = null;
   if (contentText) {
-    appendHighlightedText(note, contentText, query);
+    appendRichText(note, contentText, query);
     const isLong = contentText.length > 180 || contentText.split(/\n/).length > 3;
     if (isLong) {
       note.style.display = '-webkit-box';
@@ -1368,6 +1462,10 @@ export function animateTaskRemoval(taskElement) {
 
 export const clearForm = ({ keepChecklist = false } = {}) => {
   els.form.reset();
+  setComposerRichText('');
+  hideFormatToolbar();
+  setEditMode(false);
+  showError('');
   updateTaskLength();
   updateContentHeight();
   if (!keepChecklist) hideComposerChecklist();
@@ -1487,6 +1585,24 @@ function updateTaskSubmitLabel() {
 export function setEditMode(active) {
   taskFormMode = active ? 'edit' : 'create';
 
+  els.composerShell?.classList.toggle('is-editing', active);
+  if (els.taskHintLabel) els.taskHintLabel.textContent = active ? 'guardar cambios · Esc cancela' : 'guardar';
+  if (els.input) els.input.placeholder = active ? 'Edita el título de la tarea' : 'Título de la tarea';
+  if (els.taskContent) {
+    els.taskContent.dataset.placeholder = active
+      ? 'Actualiza los detalles de la tarea...'
+      : 'Escribe una nota o añade detalles...';
+  }
+  if (els.taskSubmitPath) {
+    els.taskSubmitPath.setAttribute('d', active ? 'M20 6 9 17l-5-5' : 'M12 5v14M5 12h14');
+  }
+  if (els.taskTitleIcon) {
+    els.taskTitleIcon.classList.toggle('text-violet-500', active);
+    els.taskTitleIcon.classList.toggle('dark:text-violet-400', active);
+    els.taskTitleIcon.classList.toggle('text-indigo-500', !active);
+    els.taskTitleIcon.classList.toggle('dark:text-indigo-400', !active);
+  }
+
   els.taskCancelEdit.classList.toggle('hidden', !active);
   els.taskCancelEdit.classList.toggle('inline-flex', active);
   updateTaskSubmitLabel();
@@ -1580,6 +1696,8 @@ export function setClearCompletedConfirm(active) {
 
 export function resetTasksView() {
   els.form.reset();
+  setComposerRichText('');
+  hideFormatToolbar();
   setEditMode(false);
   els.list.replaceChildren();
   els.search.value = '';

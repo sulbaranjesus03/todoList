@@ -17,6 +17,7 @@ import {
   toggleForgotForm, showResetForm, hideRecoveryForms, setForgotBusy, showForgotFeedback,
   setResetBusy, showResetFeedback, getResetTokenFromUrl, clearResetTokenFromUrl,
   renderComposerSubtasks, showComposerChecklist, hideComposerChecklist, isComposerChecklistOpen,
+  setComposerRichText, getComposerRichText, showFormatToolbar, hideFormatToolbar,
 } from './ui.js';
 
 const {
@@ -26,6 +27,7 @@ const {
   profileForm, passwordForm, profileNameInput, profileEmailInput, passwordCurrent, passwordNew, passwordConfirm,
   forgotToggle, forgotForm, forgotEmail, forgotCancel, resetForm, resetToken, resetPassword: resetPasswordInput, resetPasswordConfirm,
   taskChecklistToggle, composerChecklist, composerSubtasks, composerSubtaskInput, composerSubtaskAdd,
+  formatToolbar, formatButtons,
 } = getElements();
 
 /* ---------- Estado ---------- */
@@ -127,7 +129,7 @@ function startEditing(id) {
   editingSubtasks = Array.isArray(task.subtasks) ? task.subtasks.map((s) => ({ ...s })) : [];
   draftSubtasks = [];
   input.value = task.title;
-  taskContent.value = task.content ?? '';
+  setComposerRichText(task.content ?? '');
 
   setEditMode(true);
   updateTaskLength();
@@ -336,7 +338,7 @@ profileForm?.addEventListener('submit', async (event) => {
   showProfileFeedback('');
   setProfileBusy(true);
   try {
-    const user = await updateProfile(name, email);
+    const user = await updateProfile({ name, email });
     syncProfileUser(user);
     showProfileFeedback('Perfil actualizado.', 'success');
     showToast('Perfil actualizado.', 'success');
@@ -362,7 +364,7 @@ passwordForm?.addEventListener('submit', async (event) => {
   showPasswordFeedback('');
   setPasswordBusy(true);
   try {
-    await updatePassword(current, next);
+    await updatePassword({ current_password: current, new_password: next });
     passwordForm.reset();
     showPasswordFeedback('Contraseña actualizada.', 'success');
     showToast('Contraseña actualizada.', 'success');
@@ -459,8 +461,128 @@ themeToggle.addEventListener('click', toggleTheme);
 
 /* ---------- Crear tarea ---------- */
 
-input.addEventListener('input', updateTaskLength);
+input.addEventListener('input', () => {
+  updateTaskLength();
+  if (els.error.textContent) showError('');
+});
+
+input.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  taskContent.focus();
+});
+
 taskContent.addEventListener('input', updateContentHeight);
+
+function currentRange() {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  if (!taskContent.contains(range.commonAncestorContainer)) return null;
+  return { selection, range };
+}
+
+// Range.toString() no convierte <div>/<br> en saltos de línea; por eso el
+// número se repetía. Recorremos el DOM hasta el caret preservando los saltos.
+function textBeforeCaret(root, range) {
+  const endContainer = range.endContainer;
+  const endOffset = range.endOffset;
+  const blockTags = new Set(['DIV', 'P', 'LI', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+  let out = '';
+
+  const isBlock = (node) =>
+    node.nodeType === Node.ELEMENT_NODE &&
+    (node.tagName === 'BR' || blockTags.has(node.tagName));
+
+  const walk = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (node === endContainer) {
+        out += node.nodeValue.slice(0, endOffset);
+        return true;
+      }
+      out += node.nodeValue;
+      return false;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return false;
+
+    if (isBlock(node)) {
+      if (node.tagName === 'BR') {
+        if (!out.endsWith('\n')) out += '\n';
+        return false;
+      }
+      if (out && !out.endsWith('\n')) out += '\n';
+    }
+
+    if (node === endContainer) {
+      const children = [...node.childNodes];
+      for (let i = 0; i < endOffset && i < children.length; i += 1) {
+        if (walk(children[i])) return true;
+      }
+      return true;
+    }
+
+    for (const child of node.childNodes) {
+      if (walk(child)) return true;
+    }
+    return false;
+  };
+
+  for (const child of root.childNodes) {
+    if (walk(child)) break;
+  }
+  return out;
+}
+
+function applyTextFormat(kind, color) {
+  const ctx = currentRange();
+  if (!ctx || ctx.selection.isCollapsed) return;
+  const { selection, range } = ctx;
+  if (kind === 'clear') document.execCommand('removeFormat');
+  else if (kind === 'color') {
+    const safe = /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#dc2626';
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand('foreColor', false, safe);
+  } else document.execCommand(kind === 'bold' ? 'bold' : 'underline');
+  selection.removeAllRanges();
+  selection.addRange(range);
+  taskContent.dispatchEvent(new Event('input', { bubbles: true }));
+  taskContent.focus();
+}
+
+formatButtons.forEach((button) => {
+  button.addEventListener('mousedown', (event) => event.preventDefault());
+  button.addEventListener('click', () => applyTextFormat(button.dataset.format, button.dataset.color));
+});
+
+function updateFormatToolbar() {
+  const ctx = currentRange();
+  if (!ctx || ctx.selection.isCollapsed) { hideFormatToolbar(); return; }
+  const rect = ctx.range.getBoundingClientRect();
+  if (!rect.width && !rect.height) { hideFormatToolbar(); return; }
+  showFormatToolbar(rect);
+}
+document.addEventListener('selectionchange', updateFormatToolbar);
+window.addEventListener('scroll', hideFormatToolbar, true);
+
+taskContent.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey) return;
+  const ctx = currentRange();
+  if (!ctx || !ctx.selection.isCollapsed) return;
+  const before = textBeforeCaret(taskContent, ctx.range);
+  const lineStart = before.lastIndexOf('\n') + 1;
+  const line = before.slice(lineStart);
+  const match = line.match(/^(\s*)(\d+)([.)])(?:\s+(.*))?$/);
+  if (!match) return;
+  event.preventDefault();
+  const next = Number(match[2]) + 1;
+  document.execCommand('insertText', false, `\n${match[1]}${next}${match[3]} `);
+  taskContent.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+taskContent.addEventListener('paste', (event) => {
+  event.preventDefault();
+  document.execCommand('insertText', false, event.clipboardData?.getData('text/plain') ?? '');
+});
 
 function currentComposerItems() {
   return editingId ? editingSubtasks : draftSubtasks;
@@ -566,9 +688,10 @@ form.addEventListener('submit', async (event) => {
 
   const data = new FormData(form);
   const title = String(data.get('title') ?? '').trim();
-  const content = String(data.get('content') ?? '').trim();
+  const content = getComposerRichText().trim();
 
   if (!title) {
+    showError('Escribe un título para la tarea.');
     input.focus();
     return;
   }
@@ -933,6 +1056,13 @@ document.addEventListener('keydown', (event) => {
     target instanceof HTMLElement &&
     (target.matches('input, textarea, select') || target.isContentEditable);
 
+  // Ctrl/Cmd + K abre el buscador (estilo command palette)
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    focusSearch();
+    return;
+  }
+
   if (event.key === '/' && !isField) {
     event.preventDefault();
     focusSearch();
@@ -997,9 +1127,15 @@ window.addEventListener('offline', updateSyncStatus);
       showAuth();
       if (resetToken) { setAuthMode('login'); showResetForm(resetToken); }
     }
-  } catch {
+  } catch (e) {
     showAuth();
-    if (resetToken) { setAuthMode('login'); showResetForm(resetToken); }
+    if (e?.status === 401) {
+      if (resetToken) { setAuthMode('login'); showResetForm(resetToken); }
+    } else {
+      showAuthError(e?.status === 0
+        ? 'Sin conexión. Verifica tu red y recarga.'
+        : 'No se pudo verificar la sesión. Recarga la página.');
+    }
   }
   updateSyncStatus();
 })();
